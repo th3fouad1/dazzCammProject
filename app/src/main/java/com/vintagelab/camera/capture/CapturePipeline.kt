@@ -24,6 +24,8 @@ import com.vintagelab.camera.storage.MediaStoreSaver
 import com.vintagelab.camera.storage.StorageConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -41,6 +43,11 @@ class CaptureInput(
     val height: Int,
     /** Where EXIF / flash state is read from when [jpeg] was produced by the app (boost merge): the reference frame's header. */
     val exifJpeg: ByteArray? = null,
+    /**
+     * Boost merge: the merged image, already decoded at [width]×[height] (no JPEG round-trip). When set it is the
+     * picture to develop ([jpeg] is then only a same-aspect fallback); [CapturePipeline.process] recycles it.
+     */
+    val decoded: Bitmap? = null,
 ) {
     val meta: ByteArray get() = exifJpeg ?: jpeg
 }
@@ -226,7 +233,47 @@ class CapturePipeline(
      * of the reference frame) for the normal [process] path. Falls back to the reference frame when
      * the GPU cannot merge or memory runs out, so a boost shot never fails harder than a normal one.
      */
-    suspend fun mergeBurst(inputs: List<CaptureInput>, plan: BurstPlan): CaptureInput {
+    /** Shifts of frames 2..n against frame 1, measured on luma images [width] wide. */
+    class Aligned(val width: Int, val shifts: List<Align.Shift>)
+
+    /**
+     * Aligns burst frames while the next ones are still being captured, so the merge no longer waits for
+     * alignment after the last frame. Feed frames in burst order with [offer], then [finish].
+     */
+    inner class BurstAligner internal constructor(scope: kotlinx.coroutines.CoroutineScope) {
+        private val frames = kotlinx.coroutines.channels.Channel<ByteArray>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+        private val result = scope.async(Dispatchers.Default) {
+            var ref: Luma? = null
+            val shifts = ArrayList<Align.Shift>()
+            for (jpeg in frames) {
+                val l = alignLuma(jpeg)
+                val r = ref
+                if (r == null) ref = l else shifts += Align.estimate(r, l)
+            }
+            Aligned(ref?.w ?: 0, shifts)
+        }
+
+        fun offer(input: CaptureInput) { frames.trySend(input.jpeg) }
+        fun finish() { frames.close() }
+        fun cancel() { frames.close(); result.cancel() }
+
+        /** Null when alignment failed (the merge then aligns again from the frames). */
+        suspend fun await(): Aligned? = try {
+            result.await()
+        } catch (e: CancellationException) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive() // our own caller was cancelled: rethrow
+            null
+        } catch (e: Exception) {
+            Log.w(TAG, "early burst align failed", e)
+            null
+        } catch (e: OutOfMemoryError) {
+            null
+        }
+    }
+
+    fun startAligner(scope: kotlinx.coroutines.CoroutineScope) = BurstAligner(scope)
+
+    suspend fun mergeBurst(inputs: List<CaptureInput>, plan: BurstPlan, aligned: Aligned? = null): CaptureInput {
         val ref = inputs.first()
         if (inputs.size < 2) return ref
         val t0 = android.os.SystemClock.elapsedRealtime()
@@ -239,7 +286,8 @@ class CapturePipeline(
             val cap = renderCap()
             val tA = android.os.SystemClock.elapsedRealtime()
             var tLuma = 0L
-            val (alignW, shifts) = withContext(Dispatchers.Default) {
+            val early = aligned?.takeIf { it.width > 0 && it.shifts.size == inputs.size - 1 }
+            val (alignW, shifts) = if (early != null) early.width to early.shifts else withContext(Dispatchers.Default) {
                 var t = android.os.SystemClock.elapsedRealtime()
                 val refL = alignLuma(ref.jpeg)
                 tLuma += android.os.SystemClock.elapsedRealtime() - t
@@ -251,7 +299,7 @@ class CapturePipeline(
                 }
             }
             val tB = android.os.SystemClock.elapsedRealtime()
-            Log.i(TAG, "boost align ${tB - tA} ms (luma decode $tLuma ms)")
+            Log.i(TAG, if (early != null) "boost align done during the burst (waited ${tB - tA} ms)" else "boost align ${tB - tA} ms (luma decode $tLuma ms)")
             val refBmp = withContext(Dispatchers.Default) { decode(ref.jpeg, cap, limits.maxTexture) }
             val scale = refBmp.width.toFloat() / alignW
             val outW = refBmp.width
@@ -263,23 +311,18 @@ class CapturePipeline(
             val tC = android.os.SystemClock.elapsedRealtime()
             val (merged, meanWeight) = renderer.merge(refBmp, frames, plan.gainEv)
             Log.i(TAG, "boost gpu merge (incl. full decodes) ${android.os.SystemClock.elapsedRealtime() - tC} ms")
-            val jpeg = withContext(Dispatchers.Default) {
-                try {
-                    java.io.ByteArrayOutputStream(8 shl 20).also { merged.compress(Bitmap.CompressFormat.JPEG, 100, it) }.toByteArray()
-                } finally {
-                    merged.recycle()
-                }
-            }
             Log.i(TAG, "boost merge ${inputs.size} frames ${outW}x$outH shifts=${shifts.map { "%.1f,%.1f".format(it.dx * scale, it.dy * scale) }} " +
                 "merged=%.0f in ${android.os.SystemClock.elapsedRealtime() - t0} ms".format(meanWeight))
             val sx = outW.toFloat() / ref.width
             val sy = outH.toFloat() / ref.height
             val c = ref.cropRect
+            // The merged bitmap goes straight to develop: no q100 encode followed by a decode of the same pixels.
             CaptureInput(
-                jpeg, ref.rotationDegrees,
+                ref.jpeg, ref.rotationDegrees,
                 IntRect((c.left * sx).toInt(), (c.top * sy).toInt(), (c.right * sx).toInt(), (c.bottom * sy).toInt()),
                 outW, outH,
                 exifJpeg = ref.jpeg.copyOf(minOf(ref.jpeg.size, EXIF_HEADER_BYTES)),
+                decoded = merged,
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -306,15 +349,24 @@ class CapturePipeline(
         return Luma(bmp.width, bmp.height, v).also { bmp.recycle() }
     }
 
-    suspend fun process(input: CaptureInput, settings: CaptureSettings): Result<Uri> {
-        val exifSource = ExifWriter.readSource(input.meta)
-        val exif = ExifWriter.plan(exifSource, settings.software, settings.time)
-        val state = withGel(input, settings)
-        return guarded { cap, maxTexture ->
-            val out = develop(input, settings.preset, state, cap, maxTexture)
-            save(out, settings.time, exif).also { PerfLog.shotSaved(settings.preset.id) }
-        }.onSuccess { uri ->
-            if (keepNegatives()) recordNegative(uri, settings, state, NegativeSettings.MODE_NORMAL, exifSource, uprightSource(input), null)
+    /**
+     * Develops and saves one photo. [onSaved] runs as soon as the photo is in MediaStore, before the negative
+     * is written, so the UI can show the new thumbnail without waiting for it.
+     */
+    suspend fun process(input: CaptureInput, settings: CaptureSettings, onSaved: suspend (Uri) -> Unit = {}): Result<Uri> {
+        try {
+            val exifSource = ExifWriter.readSource(input.meta)
+            val exif = ExifWriter.plan(exifSource, settings.software, settings.time)
+            val state = withGel(input, settings)
+            return guarded { cap, maxTexture ->
+                val out = develop(input, settings.preset, state, cap, maxTexture)
+                save(out, settings.time, exif).also { PerfLog.shotSaved(settings.preset.id) }
+            }.onSuccess { uri ->
+                onSaved(uri)
+                if (keepNegatives()) recordNegative(uri, settings, state, NegativeSettings.MODE_NORMAL, exifSource, uprightSource(input), null)
+            }
+        } finally {
+            input.decoded?.let { if (!it.isRecycled) it.recycle() }
         }
     }
 
@@ -433,7 +485,7 @@ class CapturePipeline(
     }
 
     private suspend fun decodeBitmap(input: CaptureInput, cap: Int, maxTexture: Int): Bitmap =
-        try {
+        input.decoded?.takeIf { !it.isRecycled } ?: try {
             val t0 = PerfLog.nowNs()
             withContext(Dispatchers.Default) { decode(input.jpeg, cap, maxTexture) }.also { PerfLog.shotDecode(t0) }
         } catch (e: IllegalStateException) {
@@ -468,7 +520,8 @@ class CapturePipeline(
         // Saved photos are never mirrored (SPEC §6.3).
         val transform = SourceTransform(bitmap.width, bitmap.height, crop, input.rotationDegrees, mirror = false)
         return try {
-            renderer.render(bitmap, transform, preset, state, cap, blend = blend, firstExposure = firstExposure)
+            // A pre-decoded input (boost merge) stays alive for the negative; process() recycles it.
+            renderer.render(bitmap, transform, preset, state, cap, blend = blend, firstExposure = firstExposure, recycleInput = bitmap !== input.decoded)
         } catch (e: IllegalStateException) {
             throw CaptureException(CaptureErrorKind.DevelopFailed, e)
         }
@@ -536,14 +589,16 @@ class CapturePipeline(
     private suspend fun uprightSource(input: CaptureInput): NegSource? = try {
         val limits = renderer.limits()
         withContext(Dispatchers.Default) {
-            val bitmap = decode(input.jpeg, NEGATIVE_LONG_SIDE, limits.maxTexture)
+            // Boost: the negative keeps the merged (cleaner) image, not the reference frame.
+            val pre = input.decoded?.takeIf { !it.isRecycled }
+            val bitmap = pre ?: decode(input.jpeg, NEGATIVE_LONG_SIDE, limits.maxTexture)
             val rot = ((input.rotationDegrees % 360) + 360) % 360
             val crop = scaledCrop(bitmap, input)
             val s = minOf(1f, NEGATIVE_LONG_SIDE.toFloat() / maxOf(crop.width, crop.height))
             val m = Matrix().apply { postRotate(rot.toFloat()); postScale(s, s) }
             val up = Bitmap.createBitmap(bitmap, crop.left, crop.top, crop.width, crop.height, m, true)
-            if (up !== bitmap) bitmap.recycle()
-            try { compressNeg(up) } finally { up.recycle() }
+            if (up !== bitmap && pre == null) bitmap.recycle()
+            try { compressNeg(up) } finally { if (up !== pre) up.recycle() }
         }
     } catch (e: CancellationException) {
         throw e

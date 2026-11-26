@@ -289,7 +289,7 @@ class CameraController(private val context: Context) {
      * [onFrame] reports progress (frames delivered so far).
      */
     @androidx.annotation.OptIn(androidx.camera.camera2.interop.ExperimentalCamera2Interop::class)
-    suspend fun takeBurst(plan: com.vintagelab.camera.capture.BurstPlan, onFrame: (Int) -> Unit): List<CaptureInput> {
+    suspend fun takeBurst(plan: com.vintagelab.camera.capture.BurstPlan, onFrame: (Int, CaptureInput) -> Unit): List<CaptureInput> {
         val cam = camera ?: throw IllegalStateException("camera not bound")
         val ic = imageCapture ?: throw IllegalStateException("camera not bound")
         val c2 = androidx.camera.camera2.interop.Camera2CameraControl.from(cam.cameraControl)
@@ -329,7 +329,7 @@ class CameraController(private val context: Context) {
                 var firstError: Throwable? = null
                 for ((i, d) in pending.withIndex()) {
                     runCatching { d.await() }
-                        .onSuccess { got += it; onFrame(i + 1); Log.i(TAG, "burst frame ${i + 1} at ${(System.nanoTime() - t0) / 1_000_000} ms") }
+                        .onSuccess { got += it; onFrame(i + 1, it); Log.i(TAG, "burst frame ${i + 1} at ${(System.nanoTime() - t0) / 1_000_000} ms") }
                         .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; if (firstError == null) firstError = it; Log.w(TAG, "burst frame ${i + 1} failed", it) }
                 }
                 com.vintagelab.camera.perf.PerfLog.shotCaptured()

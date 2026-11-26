@@ -112,6 +112,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val burstId: Long = 0L, val index: Int = 0,
         /** SPEC 7.7 boost burst: merged into [input]'s place by the develop queue. */
         val burst: List<CaptureInput>? = null, val plan: com.vintagelab.camera.capture.BurstPlan? = null,
+        /** Aligns [burst] while it is captured (SPEC 7.7). */
+        val aligner: com.vintagelab.camera.capture.CapturePipeline.BurstAligner? = null,
     )
 
     private val jobs = Channel<ShotJob>(capacity = 1)
@@ -729,14 +731,20 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         publishCaptureState()
         refreshPreviewLook()
         viewModelScope.launch {
+            val aligner = app.capturePipeline.startAligner(app.appScope)
             val inputs = try {
-                controller.takeBurst(plan) { n -> _state.update { it.copy(boostProgress = n to plan.frames) } }
+                controller.takeBurst(plan) { n, frame ->
+                    aligner.offer(frame)
+                    _state.update { it.copy(boostProgress = n to plan.frames) }
+                }
             } catch (e: CancellationException) {
+                aligner.cancel()
                 taking = false
                 _state.update { it.copy(boostProgress = null) }
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "boost burst failed", e)
+                aligner.cancel()
                 taking = false
                 _state.update { it.copy(boostProgress = null) }
                 fail(CaptureErrorKind.DevelopFailed)
@@ -746,7 +754,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             _state.update { it.copy(boostProgress = null) }
             outstanding++
             publishCaptureState()
-            jobs.send(ShotJob(inputs.first(), settings, ShotKind.Normal, mode, epoch, burst = inputs, plan = plan))
+            aligner.finish()
+            jobs.send(ShotJob(inputs.first(), settings, ShotKind.Normal, mode, epoch, burst = inputs, plan = plan, aligner = aligner))
         }
     }
 
@@ -756,8 +765,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val result: Result<Any?> = try {
             when (job.kind) {
                 ShotKind.Normal -> {
-                    val input = if (job.burst != null && job.plan != null) pipeline.mergeBurst(job.burst, job.plan) else job.input
-                    pipeline.process(input, job.settings)
+                    val input = if (job.burst != null && job.plan != null) pipeline.mergeBurst(job.burst, job.plan, job.aligner?.await()) else job.input
+                    // Show the thumbnail as soon as the photo is saved; the negative is written after.
+                    pipeline.process(input, job.settings) { uri -> withContext(Dispatchers.Main) { _state.update { it.copy(lastShot = uri) } } }
                 }
                 ShotKind.First -> pipeline.processFirst(job.input, job.settings, job.mode)
                 ShotKind.Second -> pipeline.processSecond(job.input, job.settings, job.mode)
