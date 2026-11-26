@@ -321,7 +321,7 @@ private fun CameraPickerScreen(s: CameraUiState, onIntent: (CameraIntent) -> Uni
     val enabled = s.recording.phase !in busyPhases
     val pick: (String) -> Unit = { id -> onIntent(CameraIntent.PickLook(id)); closing = true }
     Box(
-        Modifier.fillMaxSize().background(StudioColors.Black).clickable(MutableInteractionSource(), indication = null) {}
+        Modifier.fillMaxSize().background(StudioColors.Black).clickable(remember { MutableInteractionSource() }, indication = null) {}
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
