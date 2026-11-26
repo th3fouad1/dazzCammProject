@@ -170,6 +170,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     mode = initialMode,
                     looks = repo.presetsFor(if (initialMode == CameraMode.Video) PresetKind.VIDEO else PresetKind.PHOTO)
                         .map { lookUi(it) },
+                    otherLooks = repo.presetsFor(if (initialMode == CameraMode.Video) PresetKind.PHOTO else PresetKind.VIDEO)
+                        .map { lookUi(it) },
                     lookId = lookId,
                     ratio = if (initialMode == CameraMode.Video) preset.video.aspect.toAspectRatio()
                         else photoRatio,
@@ -192,7 +194,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             app.monetize.entitlements.state.collect { e ->
                 val repo = presets ?: return@collect
-                _state.update { s -> s.copy(looks = s.looks.map { l -> l.copy(locked = !canShoot(repo.get(l.id), e)) }) }
+                _state.update { s ->
+                    s.copy(
+                        looks = s.looks.map { l -> l.copy(locked = !canShoot(repo.get(l.id), e)) },
+                        otherLooks = s.otherLooks.map { l -> l.copy(locked = !canShoot(repo.get(l.id), e)) },
+                    )
+                }
             }
         }
     }
@@ -216,10 +223,31 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onIntent(intent: CameraIntent) {
         // SPEC 7.7: a boost burst owns the bound camera; anything that rebinds or changes flash waits for it.
-        if (_state.value.boostProgress != null && (intent is CameraIntent.SetMode || intent == CameraIntent.CycleFlash ||
+        if (_state.value.boostProgress != null && (intent is CameraIntent.SetMode || intent is CameraIntent.PickLook || intent == CameraIntent.CycleFlash ||
                 intent == CameraIntent.ToggleLens || intent is CameraIntent.SetRatio || intent == CameraIntent.CycleBoost)) return
         when (intent) {
             is CameraIntent.SetMode -> setMode(intent.mode)
+            is CameraIntent.PickLook -> {
+                val p = presets?.get(intent.id) ?: return
+                val video = p.kind == PresetKind.VIDEO
+                if (video == (_state.value.mode == CameraMode.Video)) {
+                    onIntent(CameraIntent.SelectLook(p.id))
+                } else {
+                    if (_state.value.recording.phase in setOf(RecordingPhase.Starting, RecordingPhase.Recording, RecordingPhase.Stopping)) return
+                    // setMode() picks the remembered look of the new mode: remember this one first.
+                    if (video) videoLookId = p.id else photoLookId = p.id
+                    setMode(if (video) CameraMode.Video else CameraMode.Photo)
+                }
+            }
+            is CameraIntent.SetFlashGel -> {
+                _state.update { it.copy(flashGel = intent.gel) }
+                persist()
+            }
+            is CameraIntent.SetPrism -> {
+                _state.update { it.copy(prism = intent.prism) }
+                persist()
+                refreshPreviewLook()
+            }
             is CameraIntent.SelectLook -> {
                 if (_state.value.recording.phase in setOf(RecordingPhase.Starting, RecordingPhase.Recording, RecordingPhase.Stopping)) return
                 val p = presets?.get(intent.id) ?: return
@@ -453,6 +481,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 mode = mode,
                 lookId = preset.id,
                 looks = repo.presetsFor(kind).map { p -> lookUi(p) },
+                otherLooks = repo.presetsFor(if (kind == PresetKind.VIDEO) PresetKind.PHOTO else PresetKind.VIDEO).map { p -> lookUi(p) },
                 ratio = if (mode == CameraMode.Video) preset.video.aspect.toAspectRatio() else photoRatio,
                 frame = if (mode == CameraMode.Video) FrameId.NONE else photoFrame,
                 dateStamp = if (mode == CameraMode.Video) false else photoDateStamp,

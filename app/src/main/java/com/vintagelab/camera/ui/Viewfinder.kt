@@ -65,6 +65,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -91,6 +92,10 @@ fun ViewfinderSlot(
     previewHost: PreviewHost,
     swipeHorizontal: Boolean,
     modifier: Modifier = Modifier,
+    /** Studio layout: rounded white frame with the camera name above; zoom and shuffle live outside. */
+    studio: Boolean = false,
+    /** Studio: colour of the card around the viewfinder (masks the rounded corners). */
+    cardColor: androidx.compose.ui.graphics.Color = VlColors.Bench,
 ) {
     val aspect = FrameGeometry.canvasAspect(s.ratio, s.frame, s.imagePortrait)
     var veilTarget by remember { mutableStateOf(1f) }
@@ -108,13 +113,49 @@ fun ViewfinderSlot(
     LaunchedEffect(s.frame) { delay(350); veilTarget = 0f }
 
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        val vf = LayoutMath.contain(DpSize2(maxWidth.value, maxHeight.value), aspect)
-        Box(Modifier.size(vf.w.dp, vf.h.dp)) {
-            Viewfinder(previewHost)
-            ViewfinderOverlays(s, onIntent, swipeHorizontal)
-            Box(Modifier.fillMaxSize().alpha(veil).background(VlColors.Bench))
-            CameraStatusPanel(s, onIntent)
+        val labelH = if (studio) STUDIO_LABEL_DP else 0f
+        val vf = LayoutMath.contain(DpSize2(maxWidth.value, maxOf(1f, maxHeight.value - labelH)), aspect)
+        val body: @Composable () -> Unit = {
+            Box(Modifier.size(vf.w.dp, vf.h.dp)) {
+                Viewfinder(previewHost)
+                ViewfinderOverlays(s, onIntent, swipeHorizontal, studio)
+                Box(Modifier.fillMaxSize().alpha(veil).background(if (studio) cardColor else VlColors.Bench))
+                if (studio) StudioFrame(cardColor)
+                CameraStatusPanel(s, onIntent)
+            }
         }
+        if (studio) {
+            androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.height(STUDIO_LABEL_DP.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        lookName(s.looks.firstOrNull { it.id == s.lookId }),
+                        color = androidx.compose.ui.graphics.Color.White, fontSize = 13.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1,
+                    )
+                }
+                body()
+            }
+        } else body()
+    }
+}
+
+private const val STUDIO_LABEL_DP = 30f
+
+/** Studio viewfinder edge: corners masked to the card colour, then a white rounded outline. */
+@Composable
+private fun StudioFrame(cardColor: androidx.compose.ui.graphics.Color) {
+    Canvas(Modifier.fillMaxSize()) {
+        val r = 18.dp.toPx()
+        val inner = androidx.compose.ui.graphics.Path().apply {
+            addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, androidx.compose.ui.geometry.CornerRadius(r)))
+        }
+        val outer = androidx.compose.ui.graphics.Path().apply { addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height)) }
+        drawPath(androidx.compose.ui.graphics.Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, outer, inner), cardColor)
+        val w = 2.dp.toPx()
+        drawRoundRect(
+            androidx.compose.ui.graphics.Color.White, Offset(w / 2, w / 2), androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+            androidx.compose.ui.geometry.CornerRadius(r - w / 2), style = Stroke(w),
+        )
     }
 }
 
@@ -144,7 +185,7 @@ private fun Viewfinder(previewHost: PreviewHost) {
 }
 
 @Composable
-private fun ViewfinderOverlays(s: CameraUiState, onIntent: (CameraIntent) -> Unit, swipeHorizontal: Boolean) {
+private fun ViewfinderOverlays(s: CameraUiState, onIntent: (CameraIntent) -> Unit, swipeHorizontal: Boolean, studio: Boolean = false) {
     val img = FrameGeometry.imageRectInCanvas(s.ratio, s.frame, s.imagePortrait)
     val state by rememberUpdatedState(s)
     val imgNow by rememberUpdatedState(img)
@@ -238,9 +279,11 @@ private fun ViewfinderOverlays(s: CameraUiState, onIntent: (CameraIntent) -> Uni
                 },
         )
         FocusRing(s.focus, tap, img.x * wPx, img.y * hPx, img.z * wPx, img.w * hPx)
-        if (currentLook?.hasRandomFx == true) ShuffleButton(onIntent, Modifier.align(Alignment.BottomStart).padding(12.dp))
-        ZoomPill({ state.zoomRatio }, s, onIntent, Modifier.align(Alignment.BottomCenter).padding(12.dp))
-        LookToast(s.lookId, name, Modifier.align(Alignment.TopCenter).padding(top = 16.dp))
+        if (!studio) {
+            if (currentLook?.hasRandomFx == true) ShuffleButton(onIntent, Modifier.align(Alignment.BottomStart).padding(12.dp))
+            ZoomPill({ state.zoomRatio }, s, onIntent, Modifier.align(Alignment.BottomCenter).padding(12.dp))
+            LookToast(s.lookId, name, Modifier.align(Alignment.TopCenter).padding(top = 16.dp))
+        }
         CountdownNumeral(s.captureState, Modifier.align(Alignment.Center))
         ShutterBlink(s.shutterSeq, Modifier.fillMaxSize())
         HoldStill(s.boostProgress, Modifier.align(Alignment.Center))
@@ -309,7 +352,7 @@ private fun FocusRing(focus: FocusUi?, tap: Offset?, left: Float, top: Float, w:
 }
 
 @Composable
-private fun ShuffleButton(onIntent: (CameraIntent) -> Unit, modifier: Modifier) {
+internal fun ShuffleButton(onIntent: (CameraIntent) -> Unit, modifier: Modifier) {
     var turns by remember { mutableStateOf(0f) }
     val rot by animateFloatAsState(turns, VlMotion.standard(LocalReducedMotion.current), label = "shuffle")
     val haptics = LocalHapticFeedback.current
@@ -328,7 +371,7 @@ private fun ShuffleButton(onIntent: (CameraIntent) -> Unit, modifier: Modifier) 
 }
 
 @Composable
-private fun ZoomPill(zoomRatio: () -> Float, s: CameraUiState, onIntent: (CameraIntent) -> Unit, modifier: Modifier) {
+internal fun ZoomPill(zoomRatio: () -> Float, s: CameraUiState, onIntent: (CameraIntent) -> Unit, modifier: Modifier) {
     val min = s.zoomRange.start
     val max = s.zoomRange.endInclusive
     val hasRange = max > min

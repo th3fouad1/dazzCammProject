@@ -192,6 +192,28 @@ fun CameraLayout(
     nav: CameraNav,
     openLastShot: () -> Unit,
 ) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Portrait phones use the studio layout (black chrome, viewfinder card, camera picker); landscape and very
+        // small windows keep the compact rails below.
+        val studio = maxHeight > maxWidth && maxHeight.value >= 560f
+        if (studio) {
+            StudioLayout(s, onIntent, nav, openLastShot) { mod ->
+                ViewfinderSlot(s, onIntent, previewHost, swipeHorizontal = true, modifier = mod, studio = true, cardColor = StudioColors.Card)
+            }
+            return@BoxWithConstraints
+        }
+        RailLayout(s, onIntent, previewHost, nav, openLastShot)
+    }
+}
+
+@Composable
+private fun RailLayout(
+    s: CameraUiState,
+    onIntent: (CameraIntent) -> Unit,
+    previewHost: PreviewHost,
+    nav: CameraNav,
+    openLastShot: () -> Unit,
+) {
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         val w = maxWidth.value
         val h = maxHeight.value

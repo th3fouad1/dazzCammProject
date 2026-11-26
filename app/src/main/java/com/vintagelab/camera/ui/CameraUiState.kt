@@ -100,6 +100,8 @@ data class CameraUiState(
     val caps: CameraCaps = CameraCaps(),
     /** K6 */
     val looks: List<LookUi> = emptyList(),
+    /** The looks of the other mode (video looks while in Photo, and the reverse): the camera picker shows both. */
+    val otherLooks: List<LookUi> = emptyList(),
     /** K7 */
     val renderMode: RenderMode = RenderMode.Normal,
     /** K14: upright camera image is taller than wide (from the display rotation used for the ViewPort). */
@@ -144,6 +146,11 @@ val CameraUiState.multi: MultiShotState get() = MultiShotState(multiMode, multiE
 sealed interface CameraIntent {
     data class SetMode(val mode: CameraMode) : CameraIntent
     data class SelectLook(val id: String) : CameraIntent
+
+    /** Camera picker: selects a look of either mode, switching Photo/Video when needed. */
+    data class PickLook(val id: String) : CameraIntent
+    data class SetFlashGel(val gel: FlashGel) : CameraIntent
+    data class SetPrism(val prism: PrismMode) : CameraIntent
     data object ToggleLens : CameraIntent
     data object CycleFlash : CameraIntent
     data class SetRatio(val ratio: AspectRatio) : CameraIntent

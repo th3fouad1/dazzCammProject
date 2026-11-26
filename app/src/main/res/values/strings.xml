@@ -229,4 +229,30 @@
     <string name="menu_pro">Get Pro</string>
     <string name="menu_pro_active">Pro</string>
     <string name="menu_privacy">Privacy options</string>
+    <!-- Studio layout: permission card, camera picker, settings sheet -->
+    <string name="perm_card_title">“%1$s” would like to access the Camera.</string>
+    <string name="perm_card_body">You can take photos and give them a real film look.</string>
+    <string name="perm_card_denied_body">Camera access is off. Turn it on in Settings to start shooting.</string>
+    <string name="perm_dont_allow">Don’t Allow</string>
+    <string name="perm_card_allow">Allow</string>
+    <string name="perm_card_settings">Settings</string>
+    <string name="perm_off_hint">The camera is off</string>
+    <string name="picker_video">Video</string>
+    <string name="picker_photo">Photo</string>
+    <string name="picker_option">Option</string>
+    <string name="picker_pro_title">Pro</string>
+    <string name="picker_pro_body">Unlock all cameras &amp; accessories.</string>
+    <string name="picker_pro_active">All cameras are unlocked. Thank you!</string>
+    <string name="cd_open_picker">Cameras: %1$s</string>
+    <string name="cd_close_picker">Close</string>
+    <string name="cd_settings">Settings</string>
+    <string name="cd_gel">Flash gel %1$s</string>
+    <string name="cd_prism_mode">Prism %1$s</string>
+    <string name="settings_ratio">Ratio</string>
+    <string name="settings_ratio_video">Video cameras use their own ratio.</string>
+    <string name="settings_timestamp">Timestamp</string>
+    <string name="settings_timestamp_hint">Print the date on the photo.</string>
+    <string name="settings_frame">Frame</string>
+    <string name="settings_boost">Night &amp; HDR</string>
+    <string name="settings_more">More</string>
 </resources>

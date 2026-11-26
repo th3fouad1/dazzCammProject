@@ -222,4 +222,30 @@
     <string name="menu_pro">Passer à Pro</string>
     <string name="menu_pro_active">Pro</string>
     <string name="menu_privacy">Confidentialité</string>
+    <!-- Studio layout: permission card, camera picker, settings sheet -->
+    <string name="perm_card_title">« %1$s » souhaite accéder à l’appareil photo.</string>
+    <string name="perm_card_body">Prenez des photos et donnez-leur un vrai rendu argentique.</string>
+    <string name="perm_card_denied_body">L’accès à l’appareil photo est désactivé. Activez-le dans les Paramètres pour commencer.</string>
+    <string name="perm_dont_allow">Refuser</string>
+    <string name="perm_card_allow">Autoriser</string>
+    <string name="perm_card_settings">Paramètres</string>
+    <string name="perm_off_hint">L’appareil photo est désactivé</string>
+    <string name="picker_video">Vidéo</string>
+    <string name="picker_photo">Photo</string>
+    <string name="picker_option">Options</string>
+    <string name="picker_pro_title">Pro</string>
+    <string name="picker_pro_body">Débloquez tous les appareils et accessoires.</string>
+    <string name="picker_pro_active">Tous les appareils sont débloqués. Merci !</string>
+    <string name="cd_open_picker">Appareils : %1$s</string>
+    <string name="cd_close_picker">Fermer</string>
+    <string name="cd_settings">Réglages</string>
+    <string name="cd_gel">Filtre de flash %1$s</string>
+    <string name="cd_prism_mode">Prisme %1$s</string>
+    <string name="settings_ratio">Format</string>
+    <string name="settings_ratio_video">Les caméras vidéo ont leur propre format.</string>
+    <string name="settings_timestamp">Date</string>
+    <string name="settings_timestamp_hint">Imprimer la date sur la photo.</string>
+    <string name="settings_frame">Cadre</string>
+    <string name="settings_boost">Nuit et HDR</string>
+    <string name="settings_more">Plus</string>
 </resources>

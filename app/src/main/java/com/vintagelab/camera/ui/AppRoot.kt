@@ -123,7 +123,7 @@ fun AppRoot(vm: CameraViewModel, editor: EditorViewModel, gallery: GalleryViewMo
                 pro = entitlements.pro,
                 onPrivacy = if (privacyRequired && activity != null) ({ monetize.ads.showPrivacyOptions(activity) }) else null,
             )
-            PermissionGate(state.permission, vm::onIntent, onOpenLicenses = { screen = Screen.Licenses }) {
+            PermissionGate(state, vm::onIntent, nav) {
                 CameraScreen(
                     state = state,
                     onIntent = vm::onIntent,
