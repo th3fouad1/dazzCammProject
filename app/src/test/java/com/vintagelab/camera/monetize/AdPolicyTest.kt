@@ -56,6 +56,21 @@ class AdPolicyTest {
         assertFalse(LookLocks.canShoot(locked = true, pro = false, unlockedUntilMs = 100, nowMs = 100))
     }
 
+    @Test fun defaultNativeAdComesAfterFourRowsOfThree() {
+        val every = AdConfig().nativeEvery
+        assertEquals(12, GalleryAds.entries(12, every, adsOn = true).size) // exactly 12 photos: no ad
+        val e = GalleryAds.entries(13, every, adsOn = true)
+        assertEquals(GridEntry.Ad(0), e[12])
+        assertEquals(GridEntry.Photo(12), e[13])
+    }
+
+    @Test fun allFreeIsOffByDefaultAndInTheDefaultsMap() {
+        assertFalse(AdConfig().allFree)
+        assertTrue(AdConfig().showProBanner)
+        assertEquals(false, AdConfig.defaultsMap()[AdConfig.KEY_ALL_FREE])
+        assertEquals(true, AdConfig.defaultsMap()[AdConfig.KEY_SHOW_PRO_BANNER])
+    }
+
     @Test fun galleryAdsSitBetweenPhotosOnly() {
         assertEquals(10, GalleryAds.entries(10, 15, adsOn = true).size) // fewer photos than one block: no ad
         val e = GalleryAds.entries(31, 15, adsOn = true)

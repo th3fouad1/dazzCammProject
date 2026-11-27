@@ -38,6 +38,7 @@ fun AppRoot(vm: CameraViewModel, editor: EditorViewModel, gallery: GalleryViewMo
     val monetize = com.vintagelab.camera.monetize.rememberMonetize()
     val entitlements by monetize.entitlements.state.collectAsStateWithLifecycle()
     val privacyRequired by monetize.ads.privacyOptionsRequired.collectAsStateWithLifecycle()
+    val adConfig by monetize.remote.config.collectAsStateWithLifecycle()
     var proReturn by rememberSaveable { mutableStateOf(Screen.Camera) }
     onScreen(screen)
 
@@ -121,6 +122,7 @@ fun AppRoot(vm: CameraViewModel, editor: EditorViewModel, gallery: GalleryViewMo
                 onImport = launchPicker,
                 onPro = ::openPro,
                 pro = entitlements.pro,
+                showProBanner = adConfig.showProBanner && !adConfig.allFree,
                 onPrivacy = if (privacyRequired && activity != null) ({ monetize.ads.showPrivacyOptions(activity) }) else null,
             )
             PermissionGate(state, vm::onIntent, nav) {

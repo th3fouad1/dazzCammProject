@@ -261,7 +261,7 @@ private fun Grid(
         }
     }
     LazyVerticalGrid(
-        GridCells.Adaptive(110.dp), Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), grid,
+        GridCells.Fixed(GRID_COLUMNS), Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), grid,
         horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         items(
@@ -453,3 +453,6 @@ private fun decodeCapped(context: android.content.Context, uri: Uri, cap: Int): 
         }
     }
 }.getOrNull()
+
+/** Fixed so [com.vintagelab.camera.monetize.AdConfig.nativeEvery] = 12 puts the native ad right after row 4. */
+private const val GRID_COLUMNS = 3

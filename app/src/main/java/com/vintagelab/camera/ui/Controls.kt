@@ -271,6 +271,8 @@ class CameraNav(
     /** SPEC 4.3 */
     val onPro: () -> Unit = {},
     val pro: Boolean = false,
+    /** Remote Config `show_pro_banner`: the Pro card on top of the camera picker. */
+    val showProBanner: Boolean = true,
     /** SPEC 4.2: UMP privacy options, only where the law requires the entry point. */
     val onPrivacy: (() -> Unit)? = null,
 )

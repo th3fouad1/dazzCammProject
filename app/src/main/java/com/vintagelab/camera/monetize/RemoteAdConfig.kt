@@ -54,6 +54,8 @@ class RemoteAdConfig(context: Context) {
             shareDailyLimit = long(AdConfig.KEY_SHARE_DAILY_LIMIT, d.shareDailyLimit).coerceIn(0, 10),
             pointsUnlockCost = long(AdConfig.KEY_POINTS_UNLOCK_COST, d.pointsUnlockCost).coerceIn(1, 10_000),
             pointsUnlockHours = long(AdConfig.KEY_POINTS_UNLOCK_HOURS, d.pointsUnlockHours).coerceIn(1, 24 * 7),
+            showProBanner = bool(AdConfig.KEY_SHOW_PRO_BANNER, d.showProBanner),
+            allFree = bool(AdConfig.KEY_ALL_FREE, d.allFree),
         )
     }
 

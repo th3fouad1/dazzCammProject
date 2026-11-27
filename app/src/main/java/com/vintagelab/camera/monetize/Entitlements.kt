@@ -30,8 +30,10 @@ data class Entitlements(
     val session: Int = 0,
     /** SPEC 4.4: share points. */
     val wallet: SharePoints.Wallet = SharePoints.Wallet(),
+    /** Remote Config `all_free`: every look open to everyone. */
+    val allFree: Boolean = false,
 ) {
-    fun canShoot(p: Preset, nowMs: Long = System.currentTimeMillis()): Boolean = LookLocks.canShoot(p.locked, pro, unlocks[p.id], nowMs)
+    fun canShoot(p: Preset, nowMs: Long = System.currentTimeMillis()): Boolean = allFree || LookLocks.canShoot(p.locked, pro, unlocks[p.id], nowMs)
 }
 
 class EntitlementStore(private val context: Context, private val scope: CoroutineScope) {
@@ -80,6 +82,10 @@ class EntitlementStore(private val context: Context, private val scope: Coroutin
         }
         if (spent) persist()
         return spent
+    }
+
+    fun setAllFree(allFree: Boolean) {
+        _state.update { if (it.allFree == allFree) it else it.copy(allFree = allFree) }
     }
 
     fun setPro(pro: Boolean) {

@@ -10,8 +10,8 @@ data class AdConfig(
     val interstitialMinSeconds: Int = 180,
     /** No interstitial during the user's first N app sessions. */
     val interstitialGraceSessions: Int = 1,
-    /** One native ad card after every N gallery photos (0 = off). */
-    val nativeEvery: Int = 15,
+    /** One native ad card after every N gallery photos (0 = off). 12 = after 4 rows of the 3-column grid. */
+    val nativeEvery: Int = 12,
     val appOpenEnabled: Boolean = true,
     /** App Open shows on a warm start only after the app was in the background this long. */
     val appOpenMinBackgroundSeconds: Int = 30,
@@ -27,6 +27,10 @@ data class AdConfig(
     val shareDailyLimit: Int = 1,
     val pointsUnlockCost: Int = 10,
     val pointsUnlockHours: Int = 24,
+    /** The "Pro: unlock all cameras" card at the top of the camera picker. */
+    val showProBanner: Boolean = true,
+    /** Every look and accessory free for everyone, no Pro or rewarded ad needed (ads still follow [adsEnabled]). */
+    val allFree: Boolean = false,
 ) {
     companion object {
         const val KEY_ADS_ENABLED = "ads_enabled"
@@ -45,6 +49,8 @@ data class AdConfig(
         const val KEY_SHARE_DAILY_LIMIT = "share_daily_limit"
         const val KEY_POINTS_UNLOCK_COST = "points_unlock_cost"
         const val KEY_POINTS_UNLOCK_HOURS = "points_unlock_hours"
+        const val KEY_SHOW_PRO_BANNER = "show_pro_banner"
+        const val KEY_ALL_FREE = "all_free"
 
         fun defaultsMap(): Map<String, Any> = AdConfig().run {
             mapOf(
@@ -57,6 +63,7 @@ data class AdConfig(
                 KEY_SHARE_REWARDS_ENABLED to shareRewardsEnabled, KEY_POINTS_PER_SHARE to pointsPerShare.toLong(),
                 KEY_SHARE_DAILY_LIMIT to shareDailyLimit.toLong(), KEY_POINTS_UNLOCK_COST to pointsUnlockCost.toLong(),
                 KEY_POINTS_UNLOCK_HOURS to pointsUnlockHours.toLong(),
+                KEY_SHOW_PRO_BANNER to showProBanner, KEY_ALL_FREE to allFree,
             )
         }
     }

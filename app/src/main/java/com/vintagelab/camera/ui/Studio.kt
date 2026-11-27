@@ -325,8 +325,8 @@ private fun CameraPickerScreen(s: CameraUiState, onIntent: (CameraIntent) -> Uni
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ProBanner(nav, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp))
-            Spacer(Modifier.height(48.dp))
+            if (nav.showProBanner) ProBanner(nav, Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp))
+            Spacer(Modifier.height(if (nav.showProBanner) 20.dp else 12.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
                 RoundIconButton(VlIcons.Menu, stringResource(R.string.cd_settings), onClick = onSettings)
             }
@@ -350,22 +350,22 @@ private fun CameraPickerScreen(s: CameraUiState, onIntent: (CameraIntent) -> Uni
 @Composable
 private fun ProBanner(nav: CameraNav, modifier: Modifier) {
     Row(
-        modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(24.dp)).background(StudioColors.ProGradient)
+        modifier.fillMaxWidth().height(68.dp).clip(RoundedCornerShape(20.dp)).background(StudioColors.ProGradient)
             .clickable(role = Role.Button) { nav.onPro() }.padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x33FFFFFF)), contentAlignment = Alignment.Center) {
-            Text("★", color = StudioColors.White, fontSize = 20.sp)
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(Color(0x33FFFFFF)), contentAlignment = Alignment.Center) {
+            Text("★", color = StudioColors.White, fontSize = 17.sp)
         }
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 stringResource(R.string.app_name) + " " + stringResource(R.string.picker_pro_title),
-                color = StudioColors.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                color = StudioColors.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1,
             )
             Text(
                 stringResource(if (nav.pro) R.string.picker_pro_active else R.string.picker_pro_body),
-                color = StudioColors.White.copy(alpha = 0.9f), fontSize = 14.sp, maxLines = 2,
+                color = StudioColors.White.copy(alpha = 0.9f), fontSize = 12.sp, maxLines = 2, lineHeight = 15.sp,
             )
         }
         Icon(VlIcons.Chevron, null, tint = StudioColors.White.copy(alpha = 0.7f), modifier = Modifier.size(20.dp).rotate(-90f))
@@ -374,10 +374,10 @@ private fun ProBanner(nav: CameraNav, modifier: Modifier) {
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Text(
-            title, color = StudioColors.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(start = 12.dp).clip(RoundedCornerShape(10.dp)).background(StudioColors.Tag).padding(horizontal = 12.dp, vertical = 6.dp),
+            title, color = StudioColors.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 12.dp).clip(RoundedCornerShape(8.dp)).background(StudioColors.Tag).padding(horizontal = 10.dp, vertical = 4.dp),
         )
         Spacer(Modifier.height(8.dp))
         content()
@@ -386,40 +386,47 @@ private fun Section(title: String, content: @Composable () -> Unit) {
     }
 }
 
+/** Cameras in rows of [LOOKS_PER_ROW]: extra ones wrap to the next row instead of scrolling sideways. */
 @Composable
 private fun LookRow(looks: List<LookUi>, selectedId: String, video: Boolean, enabled: Boolean, onPick: (String) -> Unit) {
-    val state = rememberLazyListState()
-    val index = looks.indexOfFirst { it.id == selectedId }
-    LaunchedEffect(index) { if (index > 1) state.scrollToItem(index - 1) }
-    LazyRow(state = state, contentPadding = PaddingValues(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        items(looks, key = { it.id }) { look ->
-            val selected = look.id == selectedId
-            val name = lookName(look)
-            val cd = stringResource(if (look.locked) R.string.cd_look_locked else R.string.cd_look_suffix, name)
-            Column(
-                Modifier.width(88.dp).clip(RoundedCornerShape(12.dp))
-                    .selectable(selected, enabled = enabled, role = Role.RadioButton) { onPick(look.id) }
-                    .semantics { contentDescription = cd }.padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box {
-                    CameraBody(look.id, video, Modifier.size(76.dp, 58.dp))
-                    if (look.locked) {
-                        Text(
-                            stringResource(R.string.look_pro_badge), color = StudioColors.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.align(Alignment.BottomStart).clip(CircleShape).background(StudioColors.Tag).padding(horizontal = 5.dp, vertical = 1.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        looks.chunked(LOOKS_PER_ROW).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { look -> LookCell(look, look.id == selectedId, video, enabled, onPick, Modifier.weight(1f)) }
+                repeat(LOOKS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+private const val LOOKS_PER_ROW = 4
+
+@Composable
+private fun LookCell(look: LookUi, selected: Boolean, video: Boolean, enabled: Boolean, onPick: (String) -> Unit, modifier: Modifier) {
+    val name = lookName(look)
+    val cd = stringResource(if (look.locked) R.string.cd_look_locked else R.string.cd_look_suffix, name)
+    Column(
+        modifier.clip(RoundedCornerShape(12.dp))
+            .selectable(selected, enabled = enabled, role = Role.RadioButton) { onPick(look.id) }
+            .semantics { contentDescription = cd }.padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box {
+            CameraBody(look.id, video, Modifier.size(56.dp, 43.dp))
+            if (look.locked) {
                 Text(
-                    name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    color = if (selected) StudioColors.Black else StudioColors.White,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                        .background(if (selected) StudioColors.White else Color.Transparent).padding(horizontal = 8.dp, vertical = 3.dp),
+                    stringResource(R.string.look_pro_badge), color = StudioColors.White, fontSize = 7.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.BottomStart).clip(CircleShape).background(StudioColors.Tag).padding(horizontal = 4.dp, vertical = 1.dp),
                 )
             }
         }
+        Spacer(Modifier.height(5.dp))
+        Text(
+            name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+            color = if (selected) StudioColors.Black else StudioColors.White,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                .background(if (selected) StudioColors.White else Color.Transparent).padding(horizontal = 6.dp, vertical = 2.dp),
+        )
     }
 }
 
@@ -427,9 +434,10 @@ private fun LookRow(looks: List<LookUi>, selectedId: String, video: Boolean, ena
 @Composable
 private fun OptionRow(s: CameraUiState, onIntent: (CameraIntent) -> Unit) {
     val photo = s.mode == CameraMode.Photo
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         listOf(FlashGel.RED, FlashGel.WARM, FlashGel.BLUE, FlashGel.GREEN).forEach { gel ->
             val sel = s.flashGel == gel
@@ -460,7 +468,6 @@ private fun OptionRow(s: CameraUiState, onIntent: (CameraIntent) -> Unit) {
                 }
             }
         }
-        Box(Modifier.size(4.dp).clip(CircleShape).background(StudioColors.Muted))
         val (frameIcon, frameName) = frameIconAndName(s.frame)
         OptionGlyph(frameIcon, stringResource(R.string.cd_frame) + ": " + stringResource(frameName), s.frame != FrameId.NONE, enabled = photo && CameraRules.frameEnabled(s)) {
             onIntent(CameraIntent.SetFrame(CameraRules.nextFrame(s.frame, half = MultiShotRules.skipsForcedFrames(s.multi))))
@@ -475,11 +482,11 @@ private fun OptionRow(s: CameraUiState, onIntent: (CameraIntent) -> Unit) {
 @Composable
 private fun OptionDisc(cd: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit, art: @Composable () -> Unit) {
     Box(
-        Modifier.size(60.dp).clip(CircleShape)
-            .border(if (selected) 3.dp else 1.dp, if (selected) StudioColors.White else Color(0xFF3A3A3A), CircleShape)
+        Modifier.size(42.dp).clip(CircleShape)
+            .border(if (selected) 2.dp else 1.dp, if (selected) StudioColors.White else Color(0xFF3A3A3A), CircleShape)
             .selectable(selected, enabled = enabled, role = Role.Checkbox, onClick = onClick)
             .semantics { contentDescription = cd }
-            .padding(if (selected) 5.dp else 3.dp).clip(CircleShape),
+            .padding(if (selected) 4.dp else 2.dp).clip(CircleShape),
     ) {
         art()
         if (!enabled) Box(Modifier.fillMaxSize().background(Color(0x99000000)))
@@ -489,11 +496,11 @@ private fun OptionDisc(cd: String, selected: Boolean, enabled: Boolean, onClick:
 @Composable
 private fun OptionGlyph(icon: ImageVector, cd: String, on: Boolean, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(60.dp).clip(CircleShape).background(if (on) StudioColors.White else StudioColors.Chip)
+        Modifier.size(42.dp).clip(CircleShape).background(if (on) StudioColors.White else StudioColors.Chip)
             .selectable(on, enabled = enabled, role = Role.Switch, onClick = onClick).semantics { contentDescription = cd },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, null, tint = when { !enabled -> StudioColors.Disabled; on -> StudioColors.Black; else -> StudioColors.White }, modifier = Modifier.size(26.dp))
+        Icon(icon, null, tint = when { !enabled -> StudioColors.Disabled; on -> StudioColors.Black; else -> StudioColors.White }, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -510,7 +517,7 @@ private fun StudioSettingsSheet(s: CameraUiState, onIntent: (CameraIntent) -> Un
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding()) {
             val photo = s.mode == CameraMode.Photo
             SheetTitle(stringResource(R.string.settings_ratio))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 AspectRatio.entries.forEach { r ->
                     val label = when (r) {
                         AspectRatio.R4_3 -> R.string.label_ratio_4_3
@@ -518,7 +525,7 @@ private fun StudioSettingsSheet(s: CameraUiState, onIntent: (CameraIntent) -> Un
                         AspectRatio.R16_9 -> R.string.label_ratio_16_9
                     }
                     SettingTile(s.ratio == r, enabled = photo && CameraRules.ratioEnabled(s), onClick = { onIntent(CameraIntent.SetRatio(r)) }) {
-                        Text(stringResource(label), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(label), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -526,15 +533,15 @@ private fun StudioSettingsSheet(s: CameraUiState, onIntent: (CameraIntent) -> Un
             Divider()
 
             SheetTitle(stringResource(R.string.settings_timestamp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SettingTile(!s.dateStamp, enabled = photo, onClick = { if (s.dateStamp) onIntent(CameraIntent.ToggleDateStamp) }) {
-                    Text("⊘", fontSize = 26.sp)
+                    Text("⊘", fontSize = 19.sp)
                 }
                 SettingTile(s.dateStamp, enabled = photo, wide = true, onClick = { if (!s.dateStamp) onIntent(CameraIntent.ToggleDateStamp) }) {
                     val d = LocalDate.now()
                     Text(
                         "${d.monthValue} ${"%02d".format(d.dayOfMonth)} '${"%02d".format(d.year % 100)}",
-                        color = StudioColors.Led, fontFamily = PlexMono, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                        color = StudioColors.Led, fontFamily = PlexMono, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
@@ -567,8 +574,8 @@ private fun StudioSettingsSheet(s: CameraUiState, onIntent: (CameraIntent) -> Un
             }
 
             SheetTitle(stringResource(R.string.settings_more))
-            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.menu_keep_negatives), fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.menu_keep_negatives), fontSize = 14.sp, modifier = Modifier.weight(1f))
                 Switch(
                     s.keepNegatives, onCheckedChange = { onIntent(CameraIntent.ToggleKeepNegatives) },
                     colors = SwitchDefaults.colors(checkedTrackColor = StudioColors.Tag),
@@ -586,26 +593,26 @@ private fun StudioSettingsSheet(s: CameraUiState, onIntent: (CameraIntent) -> Un
 
 @Composable
 private fun SheetTitle(text: String) {
-    Text(text, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = StudioColors.White, modifier = Modifier.padding(top = 12.dp, bottom = 14.dp))
+    Text(text, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = StudioColors.White, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp))
 }
 
 @Composable
 private fun Hint(text: String) {
-    Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, fontSize = 14.sp, color = StudioColors.Muted)
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, fontSize = 12.sp, color = StudioColors.Muted)
     }
 }
 
 @Composable
 private fun Divider() {
-    Box(Modifier.padding(vertical = 16.dp).fillMaxWidth().height(1.dp).background(Color(0xFF2E2E2E)))
+    Box(Modifier.padding(vertical = 12.dp).fillMaxWidth().height(1.dp).background(Color(0xFF2E2E2E)))
 }
 
 @Composable
 private fun SettingTile(selected: Boolean, enabled: Boolean, wide: Boolean = false, onClick: () -> Unit, content: @Composable () -> Unit) {
     Box {
         Box(
-            Modifier.size(if (wide) 140.dp else 92.dp, 64.dp).clip(RoundedCornerShape(16.dp)).background(StudioColors.Tile)
+            Modifier.size(if (wide) 112.dp else 72.dp, 48.dp).clip(RoundedCornerShape(12.dp)).background(StudioColors.Tile)
                 .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -615,10 +622,10 @@ private fun SettingTile(selected: Boolean, enabled: Boolean, wide: Boolean = fal
         }
         if (selected) {
             Box(
-                Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 6.dp).size(24.dp).clip(CircleShape).background(StudioColors.White)
+                Modifier.align(Alignment.BottomEnd).offset(x = 5.dp, y = 5.dp).size(20.dp).clip(CircleShape).background(StudioColors.White)
                     .border(2.dp, StudioColors.Sheet, CircleShape),
                 contentAlignment = Alignment.Center,
-            ) { Icon(VlIcons.Check, null, tint = StudioColors.Black, modifier = Modifier.size(16.dp)) }
+            ) { Icon(VlIcons.Check, null, tint = StudioColors.Black, modifier = Modifier.size(13.dp)) }
         }
     }
 }
@@ -627,21 +634,21 @@ private fun SettingTile(selected: Boolean, enabled: Boolean, wide: Boolean = fal
 private fun SettingPill(label: String, icon: ImageVector?, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val fg = when { !enabled -> StudioColors.Disabled; selected -> StudioColors.Black; else -> StudioColors.White }
     Row(
-        Modifier.height(40.dp).clip(CircleShape).background(if (selected) StudioColors.White else StudioColors.Tile)
+        Modifier.height(34.dp).clip(CircleShape).background(if (selected) StudioColors.White else StudioColors.Tile)
             .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
+            Icon(icon, null, tint = fg, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(5.dp))
         }
-        Text(label, color = fg, fontSize = 14.sp, maxLines = 1)
+        Text(label, color = fg, fontSize = 13.sp, maxLines = 1)
     }
 }
 
 @Composable
 private fun LinkRow(text: String, color: Color = StudioColors.White, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(48.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.CenterStart) {
-        Text(text, fontSize = 16.sp, color = color)
+    Box(Modifier.fillMaxWidth().height(44.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.CenterStart) {
+        Text(text, fontSize = 14.sp, color = color)
     }
 }
