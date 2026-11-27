@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
         if (stoppedAt >= 0) {
             val away = android.os.SystemClock.elapsedRealtime() - stoppedAt
             monetize.billing.refresh()
+            monetize.remote.refreshIfStale()
             monetize.ads.onWarmStart(this, away, launchedOwnActivity)
         }
         launchedOwnActivity = false

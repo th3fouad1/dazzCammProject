@@ -1,6 +1,7 @@
 package com.vintagelab.camera.config
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import com.vintagelab.camera.BuildConfig
 import com.vintagelab.camera.monetize.AdConfig
@@ -16,11 +17,13 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Remote config from the public dazzcam-config repo: GitHub raw first, jsDelivr if raw times out, errors or serves
  * something that is not a valid config, then the last valid file kept on the phone, then the in-code defaults.
- * The cached file applies at once on launch; the fresh one replaces it when it arrives.
+ * The cached file applies at once on launch; the fresh one replaces it when it arrives. Coming back to the app after
+ * [STALE_MS] fetches again, so an edit on GitHub reaches users who keep the app in the background.
  */
 class RemoteConfig(context: Context, private val scope: CoroutineScope) {
     private val cacheFile = File(context.filesDir, CACHE_NAME)
@@ -28,23 +31,43 @@ class RemoteConfig(context: Context, private val scope: CoroutineScope) {
     val app: StateFlow<AppConfig> = _app.asStateFlow()
     /** The ad and feature knobs alone (what most screens need). */
     val config: StateFlow<AdConfig> = _app.map { it.ads }.stateIn(scope, SharingStarted.Eagerly, _app.value.ads)
-    private var started = false
+    private val fetching = AtomicBoolean(false)
+    @Volatile private var lastFetchMs = Long.MIN_VALUE / 2
 
+    /** Launch: apply the cached file, then fetch. */
     fun fetch() {
-        if (started) return
-        started = true
+        if (!fetching.compareAndSet(false, true)) return
         scope.launch(Dispatchers.IO) {
-            readCache()?.let { _app.value = it }
-            for (url in listOf(BuildConfig.CONFIG_PRIMARY_URL, BuildConfig.CONFIG_BACKUP_URL)) {
-                val text = download(url) ?: continue
-                val parsed = AppConfigParser.parse(text)
-                if (parsed == null) { Log.w(TAG, "invalid config from $url"); continue }
-                _app.value = parsed
-                writeCache(text)
-                return@launch
+            try {
+                readCache()?.let { _app.value = it }
+                fetchNetwork()
+            } finally {
+                fetching.set(false)
             }
-            Log.i(TAG, "no remote config reachable; using ${if (cacheFile.exists()) "cached" else "built-in"} values")
         }
+    }
+
+    /** Back in the foreground: fetch again when the last attempt is older than [STALE_MS]. */
+    fun refreshIfStale() {
+        if (SystemClock.elapsedRealtime() - lastFetchMs < STALE_MS) return
+        if (!fetching.compareAndSet(false, true)) return
+        scope.launch(Dispatchers.IO) {
+            try { fetchNetwork() } finally { fetching.set(false) }
+        }
+    }
+
+    /** Primary, then backup; the first valid file wins and is cached. */
+    private fun fetchNetwork() {
+        lastFetchMs = SystemClock.elapsedRealtime()
+        for (url in listOf(BuildConfig.CONFIG_PRIMARY_URL, BuildConfig.CONFIG_BACKUP_URL)) {
+            val text = download(url) ?: continue
+            val parsed = AppConfigParser.parse(text)
+            if (parsed == null) { Log.w(TAG, "invalid config from $url"); continue }
+            _app.value = parsed
+            writeCache(text)
+            return
+        }
+        Log.i(TAG, "no remote config reachable; using ${if (cacheFile.exists()) "cached" else "built-in"} values")
     }
 
     private fun readCache(): AppConfig? = runCatching { cacheFile.takeIf { it.exists() }?.readText()?.let(AppConfigParser::parse) }.getOrNull()
@@ -87,5 +110,6 @@ class RemoteConfig(context: Context, private val scope: CoroutineScope) {
         const val CACHE_NAME = "remote_config.json"
         const val TIMEOUT_MS = 5_000
         const val MAX_BYTES = 256 * 1024
+        const val STALE_MS = 15 * 60_000L
     }
 }
