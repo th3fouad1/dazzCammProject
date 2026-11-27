@@ -10,3 +10,6 @@ build/
 *.jks
 keystore.properties
 /references/
+
+# Firebase client config (repo is public)
+app/google-services.json
