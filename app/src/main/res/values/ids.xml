@@ -5,4 +5,7 @@
     <item name="native_headline" type="id" />
     <item name="native_body" type="id" />
     <item name="native_cta" type="id" />
+    <item name="native_icon" type="id" />
+    <item name="native_advertiser" type="id" />
+    <item name="native_stars" type="id" />
 </resources>

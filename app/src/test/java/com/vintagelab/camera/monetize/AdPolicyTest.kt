@@ -56,6 +56,13 @@ class AdPolicyTest {
         assertFalse(LookLocks.canShoot(locked = true, pro = false, unlockedUntilMs = 100, nowMs = 100))
     }
 
+    @Test fun nativeStarsRoundToWholeStars() {
+        assertEquals("★★★★☆", starText(4.3))
+        assertEquals("★★★★★", starText(4.5))
+        assertEquals("☆☆☆☆☆", starText(-1.0))
+        assertEquals("★★★★★", starText(9.0))
+    }
+
     @Test fun defaultNativeAdComesAfterFourRowsOfThree() {
         val every = AdConfig().nativeEvery
         assertEquals(12, GalleryAds.entries(12, every, adsOn = true).size) // exactly 12 photos: no ad
