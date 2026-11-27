@@ -229,6 +229,16 @@
     <string name="menu_pro">Get Pro</string>
     <string name="menu_pro_active">Pro</string>
     <string name="menu_privacy">Privacy options</string>
+    <string name="menu_privacy_policy">Privacy policy</string>
+    <string name="menu_contact">Contact us</string>
+    <!-- Remote config gates -->
+    <string name="update_title">Update available</string>
+    <string name="update_message">A new version of the app is ready.</string>
+    <string name="update_now">Update now</string>
+    <string name="update_later">Later</string>
+    <string name="store_only_title">Official app required</string>
+    <string name="store_only_message">Please install the official version of the app from Google Play.</string>
+    <string name="store_only_button">Install from Google Play</string>
     <!-- Studio layout: permission card, camera picker, settings sheet -->
     <string name="perm_card_title">“%1$s” would like to access the Camera.</string>
     <string name="perm_card_body">You can take photos and give them a real film look.</string>

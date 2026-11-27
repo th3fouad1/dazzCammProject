@@ -222,6 +222,15 @@
     <string name="menu_pro">Passer à Pro</string>
     <string name="menu_pro_active">Pro</string>
     <string name="menu_privacy">Confidentialité</string>
+    <string name="menu_privacy_policy">Politique de confidentialité</string>
+    <string name="menu_contact">Nous contacter</string>
+    <string name="update_title">Mise à jour disponible</string>
+    <string name="update_message">Une nouvelle version de l’application est prête.</string>
+    <string name="update_now">Mettre à jour</string>
+    <string name="update_later">Plus tard</string>
+    <string name="store_only_title">Application officielle requise</string>
+    <string name="store_only_message">Installez la version officielle de l’application depuis Google Play.</string>
+    <string name="store_only_button">Installer depuis Google Play</string>
     <!-- Studio layout: permission card, camera picker, settings sheet -->
     <string name="perm_card_title">« %1$s » souhaite accéder à l’appareil photo.</string>
     <string name="perm_card_body">Prenez des photos et donnez-leur un vrai rendu argentique.</string>

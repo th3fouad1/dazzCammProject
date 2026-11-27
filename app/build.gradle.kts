@@ -7,8 +7,12 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// Firebase Remote Config (SPEC 4.2) is optional: without app/google-services.json the app runs on its in-code defaults.
-if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+// Firebase is only Analytics + Crashlytics, and optional: without app/google-services.json both stay off.
+// Remote config is a JSON file in the public dazzcam-config repo (see CONFIG_* below), not Firebase.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+}
 
 /** AdMob IDs (SPEC 4.2): from -P / gradle.properties / local.properties; Google's public test IDs otherwise. */
 val localProps = Properties().apply {
@@ -38,6 +42,9 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Remote config: GitHub raw first, jsDelivr as backup (it caches a branch for up to ~12 h).
+        buildConfigField("String", "CONFIG_PRIMARY_URL", "\"https://raw.githubusercontent.com/th3fouad1/dazzcam-config/main/config.json\"")
+        buildConfigField("String", "CONFIG_BACKUP_URL", "\"https://cdn.jsdelivr.net/gh/th3fouad1/dazzcam-config@main/config.json\"")
     }
 
     buildTypes.all {
@@ -110,7 +117,8 @@ dependencies {
     implementation(libs.ump)
     implementation(libs.billing.ktx)
     implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.config)
+    implementation(libs.firebase.analytics)
+    implementation(libs.firebase.crashlytics)
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)

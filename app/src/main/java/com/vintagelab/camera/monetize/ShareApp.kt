@@ -20,7 +20,8 @@ object ShareApp {
     fun launch(activity: Activity) {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, activity.getString(R.string.share_app_message, storeUrl(activity)))
+            val remote = (activity.application as App).monetize.remote.app.value.legal.shareMessage
+            putExtra(Intent.EXTRA_TEXT, remote.ifBlank { activity.getString(R.string.share_app_message, storeUrl(activity)) })
         }
         // Explicit intent, so FLAG_MUTABLE is allowed: the chooser adds EXTRA_CHOSEN_COMPONENT to it.
         val callback = PendingIntent.getBroadcast(

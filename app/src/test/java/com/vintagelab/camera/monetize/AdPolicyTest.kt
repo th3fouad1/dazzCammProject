@@ -64,11 +64,9 @@ class AdPolicyTest {
         assertEquals(GridEntry.Photo(12), e[13])
     }
 
-    @Test fun allFreeIsOffByDefaultAndInTheDefaultsMap() {
+    @Test fun allFreeIsOffAndProBannerOnByDefault() {
         assertFalse(AdConfig().allFree)
         assertTrue(AdConfig().showProBanner)
-        assertEquals(false, AdConfig.defaultsMap()[AdConfig.KEY_ALL_FREE])
-        assertEquals(true, AdConfig.defaultsMap()[AdConfig.KEY_SHOW_PRO_BANNER])
     }
 
     @Test fun galleryAdsSitBetweenPhotosOnly() {

@@ -37,10 +37,14 @@ class SharePointsTest {
         assertFalse(SharePoints.canSpend(empty.copy(points = 50), off))
     }
 
-    @Test fun remoteConfigDefaultsCoverTheNewKeys() {
-        val m = AdConfig.defaultsMap()
-        for (k in listOf(AdConfig.KEY_SHARE_REWARDS_ENABLED, AdConfig.KEY_POINTS_PER_SHARE, AdConfig.KEY_SHARE_DAILY_LIMIT,
-            AdConfig.KEY_POINTS_UNLOCK_COST, AdConfig.KEY_POINTS_UNLOCK_HOURS)) assertTrue(k, k in m)
-        assertEquals(24L, m[AdConfig.KEY_POINTS_UNLOCK_HOURS])
+    @Test fun remoteConfigReadsTheShareKeys() {
+        val c = com.vintagelab.camera.config.AppConfigParser.parse(
+            """{"app_config": {"features": {"share_rewards_enabled": false, "points_per_share": 5, "share_daily_limit": 2, "points_unlock_cost": 15, "points_unlock_hours": 48}}}""",
+        )!!.ads
+        assertFalse(c.shareRewardsEnabled)
+        assertEquals(5, c.pointsPerShare)
+        assertEquals(2, c.shareDailyLimit)
+        assertEquals(15, c.pointsUnlockCost)
+        assertEquals(48, c.pointsUnlockHours)
     }
 }

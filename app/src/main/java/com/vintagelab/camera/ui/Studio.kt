@@ -585,6 +585,8 @@ private fun StudioSettingsSheet(s: CameraUiState, onIntent: (CameraIntent) -> Un
             LinkRow(stringResource(R.string.menu_import)) { onClose(); nav.onImport() }
             LinkRow(stringResource(if (nav.pro) R.string.menu_pro_active else R.string.menu_pro), color = VlColors.Amber) { onClose(); nav.onPro() }
             nav.onPrivacy?.let { p -> LinkRow(stringResource(R.string.menu_privacy)) { onClose(); p() } }
+            nav.onPrivacyPolicy?.let { p -> LinkRow(stringResource(R.string.menu_privacy_policy)) { onClose(); p() } }
+            nav.onContact?.let { c -> LinkRow(stringResource(R.string.menu_contact)) { onClose(); c() } }
             LinkRow(stringResource(R.string.menu_licenses)) { onClose(); nav.onLicenses() }
             Spacer(Modifier.height(16.dp))
         }

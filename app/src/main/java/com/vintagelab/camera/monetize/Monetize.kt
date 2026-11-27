@@ -5,16 +5,17 @@ import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** SPEC 4: entitlements, Remote Config, ads and billing, owned by [com.vintagelab.camera.App]. */
+/** SPEC 4: entitlements, remote config (GitHub JSON), ads and billing, owned by [com.vintagelab.camera.App]. */
 class Monetize(context: Context, scope: CoroutineScope) {
     val entitlements = EntitlementStore(context, scope)
-    val remote = RemoteAdConfig(context)
+    val remote = com.vintagelab.camera.config.RemoteConfig(context, scope)
 
     init {
+        remote.fetch() // cached config applies at once; the network refresh runs in the background
         scope.launch { remote.config.collect { entitlements.setAllFree(it.allFree) } }
     }
 
-    val ads = AdsManager(context, scope, remote.config, entitlements.state)
+    val ads = AdsManager(context, scope, remote.config, entitlements.state) { remote.app.value.adUnits }
     val billing = BillingManager(context, entitlements)
     private var started = false
 
@@ -22,7 +23,6 @@ class Monetize(context: Context, scope: CoroutineScope) {
     fun start(activity: Activity) {
         if (started) return
         started = true
-        remote.fetch()
         billing.connect()
         ads.gatherConsent(activity)
     }

@@ -39,6 +39,8 @@ fun AppRoot(vm: CameraViewModel, editor: EditorViewModel, gallery: GalleryViewMo
     val entitlements by monetize.entitlements.state.collectAsStateWithLifecycle()
     val privacyRequired by monetize.ads.privacyOptionsRequired.collectAsStateWithLifecycle()
     val adConfig by monetize.remote.config.collectAsStateWithLifecycle()
+    val remoteApp by monetize.remote.app.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
     var proReturn by rememberSaveable { mutableStateOf(Screen.Camera) }
     onScreen(screen)
 
@@ -97,44 +99,49 @@ fun AppRoot(vm: CameraViewModel, editor: EditorViewModel, gallery: GalleryViewMo
         }
     }
 
-    when (screen) {
-        Screen.Licenses -> LicensesScreen(onBack = { screen = Screen.Camera })
-        Screen.Pro -> com.vintagelab.camera.monetize.ProScreen(lookCount = vm.lookCount(), onBack = { screen = proReturn })
-        Screen.Gallery -> GalleryScreen(
-            gallery, galleryState, galleryFocus,
-            onBack = { screen = Screen.Camera },
-            onImport = launchPicker,
-            onRedevelop = { id ->
-                editorReturn = Screen.Gallery
-                editor.openNegative(id)
-                screen = Screen.Editor
-            },
-            onPhotoDeleted = {},
-        )
-        Screen.Editor -> EditorScreen(editor, editorState, onBack = {
-            editor.close()
-            screen = editorReturn
-        }, onPro = ::openPro)
-        Screen.Camera -> {
-            val nav = CameraNav(
-                onLicenses = { screen = Screen.Licenses },
-                onGallery = ::openGallery,
+    com.vintagelab.camera.config.ConfigGates(remoteApp) {
+        when (screen) {
+            Screen.Licenses -> LicensesScreen(onBack = { screen = Screen.Camera })
+            Screen.Pro -> com.vintagelab.camera.monetize.ProScreen(lookCount = vm.lookCount(), onBack = { screen = proReturn })
+            Screen.Gallery -> GalleryScreen(
+                gallery, galleryState, galleryFocus,
+                onBack = { screen = Screen.Camera },
                 onImport = launchPicker,
-                onPro = ::openPro,
-                pro = entitlements.pro,
-                showProBanner = adConfig.showProBanner && !adConfig.allFree,
-                onPrivacy = if (privacyRequired && activity != null) ({ monetize.ads.showPrivacyOptions(activity) }) else null,
+                onRedevelop = { id ->
+                    editorReturn = Screen.Gallery
+                    editor.openNegative(id)
+                    screen = Screen.Editor
+                },
+                onPhotoDeleted = {},
             )
-            PermissionGate(state, vm::onIntent, nav) {
-                CameraScreen(
-                    state = state,
-                    onIntent = vm::onIntent,
-                    previewHost = vm.previewHost,
-                    onAttach = { vm.attach(owner) },
-                    onDetach = { vm.detach(owner) },
-                    onScreenFlash = vm::setScreenFlash,
-                    nav = nav,
+            Screen.Editor -> EditorScreen(editor, editorState, onBack = {
+                editor.close()
+                screen = editorReturn
+            }, onPro = ::openPro)
+            Screen.Camera -> {
+                val nav = CameraNav(
+                    onLicenses = { screen = Screen.Licenses },
+                    onGallery = ::openGallery,
+                    onImport = launchPicker,
+                    onPro = ::openPro,
+                    pro = entitlements.pro,
+                    showProBanner = adConfig.showProBanner && !adConfig.allFree,
+                    onPrivacy = if (privacyRequired && activity != null) ({ monetize.ads.showPrivacyOptions(activity) }) else null,
+                onPrivacyPolicy = remoteApp.legal.privacyPolicyUrl.takeIf { it.startsWith("https://") }
+                    ?.let { url -> { com.vintagelab.camera.config.openUrl(context, url) } },
+                onContact = remoteApp.legal.contactEmail.takeIf { '@' in it }?.let { mail -> { com.vintagelab.camera.config.openUrl(context, "mailto:$mail") } },
                 )
+                PermissionGate(state, vm::onIntent, nav) {
+                    CameraScreen(
+                        state = state,
+                        onIntent = vm::onIntent,
+                        previewHost = vm.previewHost,
+                        onAttach = { vm.attach(owner) },
+                        onDetach = { vm.detach(owner) },
+                        onScreenFlash = vm::setScreenFlash,
+                        nav = nav,
+                    )
+                }
             }
         }
     }

@@ -275,6 +275,9 @@ class CameraNav(
     val showProBanner: Boolean = true,
     /** SPEC 4.2: UMP privacy options, only where the law requires the entry point. */
     val onPrivacy: (() -> Unit)? = null,
+    /** Remote config `legal`: privacy policy page and contact e-mail, when set. */
+    val onPrivacyPolicy: (() -> Unit)? = null,
+    val onContact: (() -> Unit)? = null,
 )
 
 @Composable

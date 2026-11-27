@@ -112,6 +112,7 @@ fun GalleryScreen(
     var viewer by remember { mutableIntStateOf(-1) }
     val monetize = com.vintagelab.camera.monetize.rememberMonetize()
     val adCfg by monetize.remote.config.collectAsStateWithLifecycle()
+    val remoteApp by monetize.remote.app.collectAsStateWithLifecycle()
     val ent by monetize.entitlements.state.collectAsStateWithLifecycle()
     val adsReady by monetize.ads.ready.collectAsStateWithLifecycle()
     val adsOn = adsReady && adCfg.adsEnabled && ent.loaded && !ent.pro
@@ -199,7 +200,7 @@ fun GalleryScreen(
             }
             // SPEC 4.2: banner under the grid only (never on the camera or over a photo).
             if (adsOn && adCfg.showBanner && viewer < 0) {
-                com.vintagelab.camera.monetize.BannerAd(Modifier.windowInsetsPadding(WindowInsets.navigationBars))
+                com.vintagelab.camera.monetize.BannerAd(Modifier.windowInsetsPadding(WindowInsets.navigationBars), remoteApp.adUnits.banner)
             }
         }
         if (viewer >= 0 && state.items.isNotEmpty()) {

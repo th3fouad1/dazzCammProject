@@ -34,15 +34,16 @@ import com.vintagelab.camera.ui.theme.VlColors
 
 /** SPEC 4.2: standard anchored adaptive banner (about 50-60 dp on a phone), full width; AdMob picks the height for this width. */
 @Composable
-fun BannerAd(modifier: Modifier = Modifier) {
+fun BannerAd(modifier: Modifier = Modifier, remoteUnitId: String = "") {
     val context = LocalContext.current
     val density = LocalDensity.current
     val widthDp = with(density) { LocalWindowInfo.current.containerSize.width.toDp().value.toInt() }
     val size = remember(widthDp) { AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp) }
     val heightDp = with(density) { size.getHeightInPixels(context).toDp() }
-    val view = remember(size) {
+    val unitId = com.vintagelab.camera.config.AdUnits.pick(remoteUnitId, BuildConfig.AD_BANNER, BuildConfig.TEST_ADS)
+    val view = remember(size, unitId) {
         AdView(context).apply {
-            adUnitId = BuildConfig.AD_BANNER
+            adUnitId = unitId
             setAdSize(size)
             loadAd(AdRequest.Builder().build())
         }

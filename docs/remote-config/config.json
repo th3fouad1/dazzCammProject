@@ -1,0 +1,55 @@
+{
+  "app_config": {
+    "force_update": {
+      "min_version_code": 1,
+      "latest_version_code": 1,
+      "is_mandatory": false,
+      "title": "Update available",
+      "message": "A new version of Dazz Cam is ready with new cameras and fixes.",
+      "update_url": "https://play.google.com/store/apps/details?id=com.vintagelab.camera",
+      "positive_button": "Update now",
+      "negative_button": "Later"
+    },
+    "play_store_protection": {
+      "is_active": false,
+      "title": "Official app required",
+      "message": "Please install the official version of Dazz Cam from Google Play.",
+      "button_text": "Install from Google Play",
+      "play_store_url": "https://play.google.com/store/apps/details?id=com.vintagelab.camera"
+    },
+    "features": {
+      "all_free": false,
+      "show_pro_banner": true,
+      "share_rewards_enabled": true,
+      "points_per_share": 10,
+      "share_daily_limit": 1,
+      "points_unlock_cost": 10,
+      "points_unlock_hours": 24
+    },
+    "ads": {
+      "show_ads": true,
+      "show_banner": true,
+      "show_interstitial": true,
+      "show_native": true,
+      "show_app_open": true,
+      "interstitial_click_interval": 3,
+      "interstitial_min_seconds": 180,
+      "interstitial_grace_sessions": 1,
+      "native_every": 12,
+      "app_open_min_background_seconds": 30,
+      "app_open_min_interval_seconds": 240,
+      "reward_unlock_hours": 24,
+      "reward_fallback_grant": true,
+      "banner_id": "",
+      "interstitial_id": "",
+      "rewarded_id": "",
+      "native_id": "",
+      "app_open_id": ""
+    },
+    "legal": {
+      "privacy_policy_url": "",
+      "contact_email": "",
+      "share_message": ""
+    }
+  }
+}

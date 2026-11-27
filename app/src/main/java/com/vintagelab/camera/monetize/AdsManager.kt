@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * SPEC 4.2: consent (UMP), SDK start and the five formats. Every show is a no-op for Pro users, before consent,
- * or when Remote Config switches ads off. Full-screen formats are preloaded so a show never waits.
+ * or when the remote config switches ads off. Full-screen formats are preloaded so a show never waits.
  * All methods are called on the main thread.
  */
 class AdsManager(
@@ -44,7 +44,11 @@ class AdsManager(
     private val scope: CoroutineScope,
     private val config: StateFlow<AdConfig>,
     private val entitlements: StateFlow<Entitlements>,
+    /** Remote ad unit IDs; each one replaces the built-in ID in release builds when it is set and valid. */
+    private val adUnits: () -> com.vintagelab.camera.config.AdUnits = { com.vintagelab.camera.config.AdUnits() },
 ) {
+    private fun unit(remote: String, builtIn: String) = com.vintagelab.camera.config.AdUnits.pick(remote, builtIn, BuildConfig.TEST_ADS)
+
     private val consentStarted = AtomicBoolean(false)
     private val sdkStarted = AtomicBoolean(false)
     private val _ready = MutableStateFlow(false)
@@ -120,7 +124,7 @@ class AdsManager(
 
     private fun preload() {
         if (!active) return
-        loadInterstitial()
+        if (config.value.showInterstitial) loadInterstitial()
         loadRewarded()
         if (config.value.appOpenEnabled) loadAppOpen()
     }
@@ -128,9 +132,9 @@ class AdsManager(
     private fun request() = AdRequest.Builder().build()
 
     private fun loadInterstitial() {
-        if (!active || interstitial != null || interstitialLoading) return
+        if (!active || !config.value.showInterstitial || interstitial != null || interstitialLoading) return
         interstitialLoading = true
-        InterstitialAd.load(context, BuildConfig.AD_INTERSTITIAL, request(), object : InterstitialAdLoadCallback() {
+        InterstitialAd.load(context, unit(adUnits().interstitial, BuildConfig.AD_INTERSTITIAL), request(), object : InterstitialAdLoadCallback() {
             override fun onAdLoaded(ad: InterstitialAd) { interstitialLoading = false; interstitial = ad }
             override fun onAdFailedToLoad(e: LoadAdError) { interstitialLoading = false; Log.i(TAG, "interstitial: ${e.message}") }
         })
@@ -139,7 +143,7 @@ class AdsManager(
     private fun loadRewarded() {
         if (!active || rewarded != null || rewardedLoading) return
         rewardedLoading = true
-        RewardedAd.load(context, BuildConfig.AD_REWARDED, request(), object : RewardedAdLoadCallback() {
+        RewardedAd.load(context, unit(adUnits().rewarded, BuildConfig.AD_REWARDED), request(), object : RewardedAdLoadCallback() {
             override fun onAdLoaded(ad: RewardedAd) { rewardedLoading = false; rewarded = ad }
             override fun onAdFailedToLoad(e: LoadAdError) { rewardedLoading = false; Log.i(TAG, "rewarded: ${e.message}") }
         })
@@ -148,7 +152,7 @@ class AdsManager(
     private fun loadAppOpen() {
         if (!active || !config.value.appOpenEnabled || appOpenLoading || (appOpen != null && !appOpenExpired())) return
         appOpenLoading = true
-        AppOpenAd.load(context, BuildConfig.AD_APP_OPEN, request(), object : AppOpenAd.AppOpenAdLoadCallback() {
+        AppOpenAd.load(context, unit(adUnits().appOpen, BuildConfig.AD_APP_OPEN), request(), object : AppOpenAd.AppOpenAdLoadCallback() {
             override fun onAdLoaded(ad: AppOpenAd) { appOpenLoading = false; appOpen = ad; appOpenLoadedAt = SystemClock.elapsedRealtime() }
             override fun onAdFailedToLoad(e: LoadAdError) { appOpenLoading = false; Log.i(TAG, "app open: ${e.message}") }
         })
@@ -181,7 +185,7 @@ class AdsManager(
      */
     fun onNavigation(activity: Activity?, onDone: () -> Unit) {
         val now = SystemClock.elapsedRealtime()
-        if (activity == null || !active || showingFullScreen || !pacer.onAction(config.value, now, entitlements.value.session)) {
+        if (activity == null || !active || !config.value.showInterstitial || showingFullScreen || !pacer.onAction(config.value, now, entitlements.value.session)) {
             onDone(); return
         }
         val ad = interstitial
@@ -239,7 +243,7 @@ class AdsManager(
     /** Native ads for the gallery grid; [onLoaded] receives each ad (up to [count]). The caller destroys them. */
     fun loadNatives(count: Int, onLoaded: (NativeAd) -> Unit) {
         if (!active || count <= 0) return
-        val loader = AdLoader.Builder(context, BuildConfig.AD_NATIVE)
+        val loader = AdLoader.Builder(context, unit(adUnits().native, BuildConfig.AD_NATIVE))
             .forNativeAd { ad -> if (active) onLoaded(ad) else ad.destroy() }
             .withAdListener(object : AdListener() {
                 override fun onAdFailedToLoad(e: LoadAdError) { Log.i(TAG, "native: ${e.message}") }
