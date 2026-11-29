@@ -315,7 +315,7 @@ private fun bodyTint(lookId: String): Color {
 private fun CameraPickerScreen(s: CameraUiState, onIntent: (CameraIntent) -> Unit, nav: CameraNav, onClose: () -> Unit, onSettings: () -> Unit) {
     BackHandler(onBack = onClose)
     var closing by remember { mutableStateOf(false) }
-    LaunchedEffect(closing) { if (closing) { delay(250); closing = false; onClose(); nav.onStartShooting() } }
+    LaunchedEffect(closing) { if (closing) { delay(250); closing = false; onClose() } }
     val videoLooks = if (s.mode == CameraMode.Video) s.looks else s.otherLooks
     val photoLooks = if (s.mode == CameraMode.Photo) s.looks else s.otherLooks
     val enabled = s.recording.phase !in busyPhases
@@ -342,7 +342,7 @@ private fun CameraPickerScreen(s: CameraUiState, onIntent: (CameraIntent) -> Uni
         RoundIconButton(
             VlIcons.Chevron, stringResource(R.string.cd_close_picker), size = 64.dp,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 16.dp),
-            onClick = { onClose(); nav.onStartShooting() },
+            onClick = onClose,
         )
     }
 }

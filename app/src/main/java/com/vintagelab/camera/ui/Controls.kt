@@ -275,8 +275,6 @@ class CameraNav(
     val showProBanner: Boolean = true,
     /** False when Remote Config `all_free` is on: every Pro entry (menus, banner, screen) is hidden. */
     val proVisible: Boolean = true,
-    /** The camera picker closed toward the viewfinder (a camera picked, or its close button): may show a paced interstitial. */
-    val onStartShooting: () -> Unit = {},
     /** SPEC 4.2: UMP privacy options, only where the law requires the entry point. */
     val onPrivacy: (() -> Unit)? = null,
     /** Remote config `legal`: privacy policy page and contact e-mail, when set. */

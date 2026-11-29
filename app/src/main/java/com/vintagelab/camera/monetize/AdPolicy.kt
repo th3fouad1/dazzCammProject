@@ -5,7 +5,7 @@ data class AdConfig(
     val adsEnabled: Boolean = true,
     val showBanner: Boolean = true,
     val showInterstitial: Boolean = true,
-    /** Interstitial at most once every N navigation actions (gallery opens, editor saves). */
+    /** Interstitial at most once every N photos taken with the shutter. */
     val interstitialInterval: Int = 3,
     /** And never twice within this many seconds. */
     val interstitialMinSeconds: Int = 180,

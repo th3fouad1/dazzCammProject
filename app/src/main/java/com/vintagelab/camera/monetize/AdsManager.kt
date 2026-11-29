@@ -180,7 +180,7 @@ class AdsManager(
     }
 
     /**
-     * A navigation action happened (gallery opened, editor saved). Shows an interstitial when the pacer allows and one is
+     * A photo was taken with the shutter (the only trigger). Shows an interstitial when the pacer allows and one is
      * loaded, then runs [onDone]; otherwise runs [onDone] at once. Callers never call this mid-capture or mid-recording.
      */
     fun onNavigation(activity: Activity?, onDone: () -> Unit) {

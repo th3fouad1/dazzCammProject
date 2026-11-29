@@ -19,7 +19,6 @@ import com.vintagelab.camera.editor.EditorScreen
 import com.vintagelab.camera.editor.EditorViewModel
 import com.vintagelab.camera.gallery.GalleryScreen
 import com.vintagelab.camera.gallery.GalleryViewModel
-import com.vintagelab.camera.video.RecordingPhase
 
 /** Routes (DESIGN section 3.2). */
 enum class Screen { Camera, Licenses, Gallery, Editor, Pro }
@@ -55,16 +54,10 @@ fun AppRoot(vm: CameraViewModel, editor: EditorViewModel, gallery: GalleryViewMo
         screen = Screen.Gallery
     }
 
-    fun busy() = state.recording.phase.let { it == RecordingPhase.Starting || it == RecordingPhase.Recording || it == RecordingPhase.Stopping } ||
-        state.boostProgress != null || state.captureState != CaptureState.Idle || state.developing > 0
-
     // Remote Config `all_free`: nothing Pro is shown anywhere; a Pro screen already open goes back.
     LaunchedEffect(adConfig.allFree, screen) { if (adConfig.allFree && screen == Screen.Pro) screen = proReturn }
 
-    /** SPEC 4.2: opening the gallery is a navigation action that may show a paced interstitial first (never mid-capture). */
-    fun openGallery(focus: Uri?) {
-        if (busy()) showGallery(focus) else monetize.ads.onNavigation(activity) { showGallery(focus) }
-    }
+    fun openGallery(focus: Uri?) = showGallery(focus)
 
     // The picker is registered here (not inside a menu): it must outlive the menu that launched it.
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -92,14 +85,15 @@ fun AppRoot(vm: CameraViewModel, editor: EditorViewModel, gallery: GalleryViewMo
     }
     // Back on the camera: the newest photo may have changed (saved by the editor, deleted in the gallery).
     LaunchedEffect(screen) { if (screen == Screen.Camera) vm.refreshLastShot() }
+    // SPEC 4.2: the only interstitial is right after a photo taken with the shutter is saved (paced by the remote config).
+    LaunchedEffect(vm) {
+        vm.photoTaken.collect { if (screen == Screen.Camera) monetize.ads.onNavigation(activity) {} }
+    }
     // A photo developed by the editor opens in the viewer.
     LaunchedEffect(editor) {
         editor.savedPhotos.collect { uri ->
-            // The editor stays on screen under the ad: closing it first would flash the camera (and bind it) behind the ad.
-            monetize.ads.onNavigation(activity) {
-                editor.close()
-                showGallery(uri)
-            }
+            editor.close()
+            showGallery(uri)
         }
     }
 
@@ -131,8 +125,6 @@ fun AppRoot(vm: CameraViewModel, editor: EditorViewModel, gallery: GalleryViewMo
                     pro = entitlements.pro,
                     showProBanner = adConfig.showProBanner && !adConfig.allFree,
                     proVisible = !adConfig.allFree,
-                    // Leaving the camera picker to shoot is a navigation action: a paced interstitial may show first.
-                    onStartShooting = { if (!busy()) monetize.ads.onNavigation(activity) {} },
                     onPrivacy = if (privacyRequired && activity != null) ({ monetize.ads.showPrivacyOptions(activity) }) else null,
                 onPrivacyPolicy = remoteApp.legal.privacyPolicyUrl.takeIf { it.startsWith("https://") }
                     ?.let { url -> { com.vintagelab.camera.config.openUrl(context, url) } },

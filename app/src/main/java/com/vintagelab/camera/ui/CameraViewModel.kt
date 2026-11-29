@@ -61,7 +61,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -90,6 +92,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _state = MutableStateFlow(CameraUiState(lookSeed = Random.nextLong()))
     val state: StateFlow<CameraUiState> = _state.asStateFlow()
+
+    private val _photoTaken = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** SPEC 4.2: a shutter press finished saving its photo and nothing else is being shot: the one interstitial moment. */
+    val photoTaken: SharedFlow<Unit> = _photoTaken
 
     private var owner: LifecycleOwner? = null
     private var renderer: GlPreviewRenderer? = null
@@ -822,6 +828,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun saved(uri: Uri) {
         _state.update { it.copy(lastShot = uri, captureState = CaptureState.Saved(uri)) }
+        val s = _state.value
+        if (!taking && outstanding == 0 && countdownJob?.isActive != true && s.boostProgress == null) _photoTaken.tryEmit(Unit)
     }
 
     private fun failed(e: Throwable) {
