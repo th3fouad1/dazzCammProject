@@ -273,6 +273,10 @@ class CameraNav(
     val pro: Boolean = false,
     /** Remote Config `show_pro_banner`: the Pro card on top of the camera picker. */
     val showProBanner: Boolean = true,
+    /** False when Remote Config `all_free` is on: every Pro entry (menus, banner, screen) is hidden. */
+    val proVisible: Boolean = true,
+    /** The camera picker closed toward the viewfinder (a camera picked, or its close button): may show a paced interstitial. */
+    val onStartShooting: () -> Unit = {},
     /** SPEC 4.2: UMP privacy options, only where the law requires the entry point. */
     val onPrivacy: (() -> Unit)? = null,
     /** Remote config `legal`: privacy policy page and contact e-mail, when set. */
@@ -317,7 +321,7 @@ fun MoreMenu(s: CameraUiState, onIntent: (CameraIntent) -> Unit, nav: CameraNav)
                 text = { Text(stringResource(R.string.menu_toggle_state, stringResource(R.string.menu_keep_negatives), if (s.keepNegatives) on else off)) },
                 onClick = { onIntent(CameraIntent.ToggleKeepNegatives) },
             )
-            DropdownMenuItem(
+            if (nav.proVisible) DropdownMenuItem(
                 text = { Text(stringResource(if (nav.pro) R.string.menu_pro_active else R.string.menu_pro), color = VlColors.Amber) },
                 onClick = { expanded = false; nav.onPro() },
             )
@@ -637,7 +641,7 @@ fun MiniBar(s: CameraUiState, onIntent: (CameraIntent) -> Unit, vertical: Boolea
             if (s.mode == CameraMode.Photo) CaptureModeButtons(s, onIntent)
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 LastShotThumbnail(s, onOpenLastShot) { onIntent(CameraIntent.LastShotUnavailable) }
-                TextButton(onClick = { sheet = false; nav.onPro() }) {
+                if (nav.proVisible) TextButton(onClick = { sheet = false; nav.onPro() }) {
                     Text(stringResource(if (nav.pro) R.string.menu_pro_active else R.string.menu_pro), color = VlColors.Amber)
                 }
                 nav.onPrivacy?.let { p -> TextButton(onClick = { sheet = false; p() }) { Text(stringResource(R.string.menu_privacy), color = VlColors.Ink) } }

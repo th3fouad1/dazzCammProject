@@ -315,7 +315,7 @@ private fun bodyTint(lookId: String): Color {
 private fun CameraPickerScreen(s: CameraUiState, onIntent: (CameraIntent) -> Unit, nav: CameraNav, onClose: () -> Unit, onSettings: () -> Unit) {
     BackHandler(onBack = onClose)
     var closing by remember { mutableStateOf(false) }
-    LaunchedEffect(closing) { if (closing) { delay(250); closing = false; onClose() } }
+    LaunchedEffect(closing) { if (closing) { delay(250); closing = false; onClose(); nav.onStartShooting() } }
     val videoLooks = if (s.mode == CameraMode.Video) s.looks else s.otherLooks
     val photoLooks = if (s.mode == CameraMode.Photo) s.looks else s.otherLooks
     val enabled = s.recording.phase !in busyPhases
@@ -325,8 +325,8 @@ private fun CameraPickerScreen(s: CameraUiState, onIntent: (CameraIntent) -> Uni
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            if (nav.showProBanner) ProBanner(nav, Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp))
-            Spacer(Modifier.height(if (nav.showProBanner) 20.dp else 12.dp))
+            if (nav.showProBanner && nav.proVisible) ProBanner(nav, Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp))
+            Spacer(Modifier.height(if (nav.showProBanner && nav.proVisible) 20.dp else 12.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
                 RoundIconButton(VlIcons.Menu, stringResource(R.string.cd_settings), onClick = onSettings)
             }
@@ -342,7 +342,7 @@ private fun CameraPickerScreen(s: CameraUiState, onIntent: (CameraIntent) -> Uni
         RoundIconButton(
             VlIcons.Chevron, stringResource(R.string.cd_close_picker), size = 64.dp,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 16.dp),
-            onClick = onClose,
+            onClick = { onClose(); nav.onStartShooting() },
         )
     }
 }
@@ -583,7 +583,7 @@ private fun StudioSettingsSheet(s: CameraUiState, onIntent: (CameraIntent) -> Un
             }
             LinkRow(stringResource(R.string.menu_gallery)) { onClose(); nav.onGallery(null) }
             LinkRow(stringResource(R.string.menu_import)) { onClose(); nav.onImport() }
-            LinkRow(stringResource(if (nav.pro) R.string.menu_pro_active else R.string.menu_pro), color = VlColors.Amber) { onClose(); nav.onPro() }
+            if (nav.proVisible) LinkRow(stringResource(if (nav.pro) R.string.menu_pro_active else R.string.menu_pro), color = VlColors.Amber) { onClose(); nav.onPro() }
             nav.onPrivacy?.let { p -> LinkRow(stringResource(R.string.menu_privacy)) { onClose(); p() } }
             nav.onPrivacyPolicy?.let { p -> LinkRow(stringResource(R.string.menu_privacy_policy)) { onClose(); p() } }
             nav.onContact?.let { c -> LinkRow(stringResource(R.string.menu_contact)) { onClose(); c() } }
