@@ -119,5 +119,21 @@ object VlIcons {
     val MoreH = icon("MoreH") { fill { circle(5f, 12f, 1.6f); circle(12f, 12f, 1.6f); circle(19f, 12f, 1.6f) } }
 
     val Check = icon("Check") { stroke { moveTo(6f, 12.5f); lineTo(10f, 16.5f); lineTo(18f, 8f) } }
+    val Trash = icon("Trash") {
+        stroke {
+            moveTo(4f, 7f); lineTo(20f, 7f)
+            moveTo(9f, 7f); lineTo(9f, 4f); lineTo(15f, 4f); lineTo(15f, 7f)
+            moveTo(6f, 7f); lineTo(7f, 20f); lineTo(17f, 20f); lineTo(18f, 7f)
+            moveTo(10f, 11f); lineTo(10f, 16f); moveTo(14f, 11f); lineTo(14f, 16f)
+        }
+    }
+    /** Select all: a box with a check, a second box behind it. */
+    val SelectAll = icon("SelectAll") {
+        stroke {
+            moveTo(7f, 7f); lineTo(20f, 7f); lineTo(20f, 20f); lineTo(7f, 20f); close()
+            moveTo(4f, 16f); lineTo(4f, 4f); lineTo(16f, 4f)
+            moveTo(10f, 13.5f); lineTo(12.5f, 16f); lineTo(17f, 11f)
+        }
+    }
     val Close = icon("Close") { stroke { moveTo(6f, 6f); lineTo(18f, 18f); moveTo(18f, 6f); lineTo(6f, 18f) } }
 }

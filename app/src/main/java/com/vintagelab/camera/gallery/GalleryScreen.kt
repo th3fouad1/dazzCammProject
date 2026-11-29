@@ -83,6 +83,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import android.widget.MediaController
@@ -224,7 +226,12 @@ fun GalleryScreen(
         Column(Modifier.fillMaxSize()) {
             if (selecting) {
                 TopAppBar(
-                    title = { Text(pluralStringResource(R.plurals.gallery_selected, selected.size, selected.size)) },
+                    title = {
+                        Text(
+                            pluralStringResource(R.plurals.gallery_selected, selected.size, selected.size),
+                            fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     navigationIcon = {
                         IconButton(onClick = { selected = emptySet() }) {
                             Icon(VlIcons.Close, stringResource(R.string.cd_cancel_selection), tint = VlColors.Ink)
@@ -232,11 +239,14 @@ fun GalleryScreen(
                     },
                     actions = {
                         val all = state.items.size == selected.size
-                        TextButton(onClick = { selected = if (all) emptySet() else state.items.mapTo(HashSet()) { it.id } }) {
-                            Text(stringResource(if (all) R.string.gallery_select_none else R.string.gallery_select_all), color = VlColors.Ink)
+                        IconButton(onClick = { selected = if (all) emptySet() else state.items.mapTo(HashSet()) { it.id } }) {
+                            Icon(
+                                VlIcons.SelectAll, stringResource(if (all) R.string.gallery_select_none else R.string.gallery_select_all),
+                                tint = if (all) VlColors.Amber else VlColors.Ink,
+                            )
                         }
-                        TextButton(onClick = { requestDeleteAll(state.items.filter { it.id in selected }) }) {
-                            Text(stringResource(R.string.viewer_delete), color = VlColors.Signal)
+                        IconButton(onClick = { requestDeleteAll(state.items.filter { it.id in selected }) }) {
+                            Icon(VlIcons.Trash, stringResource(R.string.viewer_delete), tint = VlColors.Signal)
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = VlColors.Deck, titleContentColor = VlColors.Ink),
