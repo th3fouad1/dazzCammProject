@@ -13,3 +13,6 @@ keystore.properties
 
 # Firebase client config (repo is public)
 app/google-services*.json
+
+# Unsplash photos for the store mockups (see docs/store/unsplash/CREDITS.md)
+docs/store/unsplash/*.jpg
