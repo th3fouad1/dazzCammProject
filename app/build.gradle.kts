@@ -40,7 +40,7 @@ android {
         minSdk = 29
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Remote config: GitHub raw first, jsDelivr as backup (it caches a branch for up to ~12 h).
         buildConfigField("String", "CONFIG_PRIMARY_URL", "\"https://raw.githubusercontent.com/th3fouad1/dazzcam-config/main/config.json\"")
