@@ -12,4 +12,4 @@ keystore.properties
 /references/
 
 # Firebase client config (repo is public)
-app/google-services.json
+app/google-services*.json

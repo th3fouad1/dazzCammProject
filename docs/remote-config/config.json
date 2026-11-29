@@ -6,7 +6,7 @@
       "is_mandatory": false,
       "title": "Update available",
       "message": "A new version of Dazz Cam is ready with new cameras and fixes.",
-      "update_url": "https://play.google.com/store/apps/details?id=com.vintagelab.camera",
+      "update_url": "https://play.google.com/store/apps/details?id=com.dazz.cam.vintage.camera",
       "positive_button": "Update now",
       "negative_button": "Later"
     },
@@ -15,7 +15,7 @@
       "title": "Official app required",
       "message": "Please install the official version of Dazz Cam from Google Play.",
       "button_text": "Install from Google Play",
-      "play_store_url": "https://play.google.com/store/apps/details?id=com.vintagelab.camera"
+      "play_store_url": "https://play.google.com/store/apps/details?id=com.dazz.cam.vintage.camera"
     },
     "features": {
       "all_free": false,
