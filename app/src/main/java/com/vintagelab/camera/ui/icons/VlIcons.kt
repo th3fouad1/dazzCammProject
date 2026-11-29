@@ -119,4 +119,5 @@ object VlIcons {
     val MoreH = icon("MoreH") { fill { circle(5f, 12f, 1.6f); circle(12f, 12f, 1.6f); circle(19f, 12f, 1.6f) } }
 
     val Check = icon("Check") { stroke { moveTo(6f, 12.5f); lineTo(10f, 16.5f); lineTo(18f, 8f) } }
+    val Close = icon("Close") { stroke { moveTo(6f, 6f); lineTo(18f, 18f); moveTo(18f, 6f); lineTo(6f, 18f) } }
 }

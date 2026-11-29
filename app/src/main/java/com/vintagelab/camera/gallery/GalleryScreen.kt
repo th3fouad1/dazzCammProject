@@ -19,7 +19,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -139,63 +147,118 @@ fun GalleryScreen(
 
     LaunchedEffect(state.items.isEmpty()) { if (state.items.isEmpty()) viewer = -1 }
 
-    // Deleting: API 30+ asks the system (createDeleteRequest); API 29 deletes directly, or via RecoverableSecurityException.
-    var pendingDelete by remember { mutableStateOf<GalleryItem?>(null) }
+    // Multi-select (long press a thumbnail): ids of the selected photos and videos; empty = not selecting.
+    var selected by remember { mutableStateOf(emptySet<Long>()) }
+    LaunchedEffect(state.items) {
+        if (selected.isNotEmpty()) selected = selected intersect state.items.mapTo(HashSet()) { it.id }
+    }
+
+    fun deleted(items: List<GalleryItem>) {
+        vm.onDeleted(items)
+        selected = selected - items.mapTo(HashSet()) { it.id }
+        onPhotoDeleted()
+        val msg = if (items.size == 1) res.getString(R.string.msg_photo_deleted)
+        else res.getQuantityString(R.plurals.msg_items_deleted, items.size, items.size)
+        scope.launch { snackbar.showSnackbar(msg) }
+    }
+
+    // Deleting: API 30+ asks the system once for all of them (createDeleteRequest); API 29 deletes directly,
+    // or via RecoverableSecurityException (one item at a time there).
+    var pendingDelete by remember { mutableStateOf<List<GalleryItem>>(emptyList()) }
     val deleteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
-        val item = pendingDelete ?: return@rememberLauncherForActivityResult
-        pendingDelete = null
+        val items = pendingDelete.takeIf { it.isNotEmpty() } ?: return@rememberLauncherForActivityResult
+        pendingDelete = emptyList()
         if (r.resultCode != android.app.Activity.RESULT_OK) return@rememberLauncherForActivityResult
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // OK on API 30+ means the system already deleted the row.
-            vm.onDeleted(item)
-            onPhotoDeleted()
-            scope.launch { snackbar.showSnackbar(res.getString(R.string.msg_photo_deleted)) }
+            // OK on API 30+ means the system already deleted the rows.
+            deleted(items)
         } else {
-            val ok = runCatching { context.contentResolver.delete(item.uri, null, null) > 0 }.getOrDefault(false)
-            if (ok) {
-                vm.onDeleted(item)
-                onPhotoDeleted()
-                scope.launch { snackbar.showSnackbar(res.getString(R.string.msg_photo_deleted)) }
-            } else scope.launch { snackbar.showSnackbar(res.getString(R.string.err_delete_failed)) }
+            val ok = items.filter { runCatching { context.contentResolver.delete(it.uri, null, null) > 0 }.getOrDefault(false) }
+            if (ok.isNotEmpty()) deleted(ok)
+            if (ok.size < items.size) scope.launch { snackbar.showSnackbar(res.getString(R.string.err_delete_failed)) }
         }
     }
-    val requestDelete: (GalleryItem) -> Unit = { item ->
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            pendingDelete = item
-            val sender = MediaStore.createDeleteRequest(context.contentResolver, listOf(item.uri)).intentSender
-            deleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
-        } else {
-            try {
-                if (context.contentResolver.delete(item.uri, null, null) > 0) {
-                    vm.onDeleted(item)
-                    onPhotoDeleted()
-                    scope.launch { snackbar.showSnackbar(res.getString(R.string.msg_photo_deleted)) }
-                } else scope.launch { snackbar.showSnackbar(res.getString(R.string.err_delete_failed)) }
-            } catch (e: RecoverableSecurityException) {
-                pendingDelete = item
-                deleteLauncher.launch(IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build())
-            } catch (e: SecurityException) {
-                scope.launch { snackbar.showSnackbar(res.getString(R.string.err_delete_failed)) }
+    val requestDeleteAll: (List<GalleryItem>) -> Unit = { items ->
+        if (items.isNotEmpty()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                pendingDelete = items
+                val sender = MediaStore.createDeleteRequest(context.contentResolver, items.map { it.uri }).intentSender
+                deleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
+            } else {
+                val ok = mutableListOf<GalleryItem>()
+                var failed = false
+                var recover: RecoverableSecurityException? = null
+                var recoverItem: GalleryItem? = null
+                for (item in items) {
+                    try {
+                        if (context.contentResolver.delete(item.uri, null, null) > 0) ok += item else failed = true
+                    } catch (e: RecoverableSecurityException) {
+                        if (recover == null) { recover = e; recoverItem = item } else failed = true
+                    } catch (e: SecurityException) {
+                        failed = true
+                    }
+                }
+                if (ok.isNotEmpty()) deleted(ok)
+                if (failed) scope.launch { snackbar.showSnackbar(res.getString(R.string.err_delete_failed)) }
+                val rec = recover
+                val rItem = recoverItem
+                if (rec != null && rItem != null) {
+                    pendingDelete = listOf(rItem)
+                    deleteLauncher.launch(IntentSenderRequest.Builder(rec.userAction.actionIntent.intentSender).build())
+                }
             }
         }
     }
+    val requestDelete: (GalleryItem) -> Unit = { requestDeleteAll(listOf(it)) }
 
-    BackHandler { if (viewer >= 0) viewer = -1 else onBack() }
+    BackHandler {
+        when {
+            viewer >= 0 -> viewer = -1
+            selected.isNotEmpty() -> selected = emptySet()
+            else -> onBack()
+        }
+    }
     val title = stringResource(R.string.gallery_title)
+    val selecting = selected.isNotEmpty()
     Box(Modifier.fillMaxSize().background(VlColors.Bench).semantics { paneTitle = title }) {
         Column(Modifier.fillMaxSize()) {
-            TopAppBar(
-                title = { Text(title) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(VlIcons.Back, stringResource(R.string.cd_back), tint = VlColors.Ink) } },
-                actions = { TextButton(onClick = onImport) { Text(stringResource(R.string.menu_import), color = VlColors.Amber) } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = VlColors.Deck, titleContentColor = VlColors.Ink),
-            )
+            if (selecting) {
+                TopAppBar(
+                    title = { Text(pluralStringResource(R.plurals.gallery_selected, selected.size, selected.size)) },
+                    navigationIcon = {
+                        IconButton(onClick = { selected = emptySet() }) {
+                            Icon(VlIcons.Close, stringResource(R.string.cd_cancel_selection), tint = VlColors.Ink)
+                        }
+                    },
+                    actions = {
+                        val all = state.items.size == selected.size
+                        TextButton(onClick = { selected = if (all) emptySet() else state.items.mapTo(HashSet()) { it.id } }) {
+                            Text(stringResource(if (all) R.string.gallery_select_none else R.string.gallery_select_all), color = VlColors.Ink)
+                        }
+                        TextButton(onClick = { requestDeleteAll(state.items.filter { it.id in selected }) }) {
+                            Text(stringResource(R.string.viewer_delete), color = VlColors.Signal)
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = VlColors.Deck, titleContentColor = VlColors.Ink),
+                )
+            } else {
+                TopAppBar(
+                    title = { Text(title) },
+                    navigationIcon = { IconButton(onClick = onBack) { Icon(VlIcons.Back, stringResource(R.string.cd_back), tint = VlColors.Ink) } },
+                    actions = { TextButton(onClick = onImport) { Text(stringResource(R.string.menu_import), color = VlColors.Amber) } },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = VlColors.Deck, titleContentColor = VlColors.Ink),
+                )
+            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     !state.loaded -> CircularProgressIndicator(color = VlColors.Amber, modifier = Modifier.align(Alignment.Center))
                     state.items.isEmpty() -> EmptyState(context)
                     // No ad is laid out under the full-screen viewer (no hidden impressions).
-                    else -> Grid(state, vm, if (viewer < 0) natives else emptyList(), adCfg.nativeEvery, onOpen = { viewer = it })
+                    else -> Grid(
+                        state, vm, if (viewer < 0) natives else emptyList(), adCfg.nativeEvery, selected,
+                        onOpen = { i -> if (selecting) selected = selected.toggle(state.items[i].id) else viewer = i },
+                        onLongPress = { i -> selected = selected.toggle(state.items[i].id) },
+                    )
                 }
             }
             // SPEC 4.2: banner under the grid only (never on the camera or over a photo).
@@ -249,8 +312,10 @@ private fun openPhotosApp(context: android.content.Context): Boolean {
 
 @Composable
 private fun Grid(
-    state: GalleryState, vm: GalleryViewModel, natives: List<com.google.android.gms.ads.nativead.NativeAd>, nativeEvery: Int, onOpen: (Int) -> Unit,
+    state: GalleryState, vm: GalleryViewModel, natives: List<com.google.android.gms.ads.nativead.NativeAd>, nativeEvery: Int,
+    selected: Set<Long>, onOpen: (Int) -> Unit, onLongPress: (Int) -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
     val grid = rememberLazyGridState()
     // Grid positions include native ad cards; photo indices (viewer, load-more, "photo n") never do.
     val entries = remember(state.items.size, natives.size, nativeEvery) {
@@ -280,7 +345,17 @@ private fun Grid(
                     val i = e.index
                     val item = state.items[i]
                     val cd = stringResource(if (item.isVideo) R.string.cd_video_n else R.string.cd_photo_n, i + 1)
-                    Thumb(item, Modifier.aspectRatio(1f).clickable(role = Role.Button) { onOpen(i) }.semantics { contentDescription = cd })
+                    val isSelected = item.id in selected
+                    Thumb(
+                        item,
+                        Modifier.aspectRatio(1f)
+                            .combinedClickable(
+                                role = Role.Button,
+                                onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongPress(i) },
+                            ) { onOpen(i) }
+                            .semantics { contentDescription = cd; if (selected.isNotEmpty()) this.selected = isSelected },
+                        selection = if (selected.isEmpty()) null else isSelected,
+                    )
                 }
                 is com.vintagelab.camera.monetize.GridEntry.Ad -> natives.getOrNull(e.slot % natives.size.coerceAtLeast(1))?.let {
                     com.vintagelab.camera.monetize.NativeAdCard(it, Modifier.padding(vertical = 4.dp, horizontal = 2.dp))
@@ -291,7 +366,7 @@ private fun Grid(
 }
 
 @Composable
-private fun Thumb(item: GalleryItem, modifier: Modifier) {
+private fun Thumb(item: GalleryItem, modifier: Modifier, selection: Boolean? = null) {
     val context = LocalContext.current
     var bmp by remember(item.id) { mutableStateOf(ThumbCache.get(item.id)) }
     LaunchedEffect(item.id) {
@@ -312,8 +387,22 @@ private fun Thumb(item: GalleryItem, modifier: Modifier) {
                 drawPath(path, Color.White.copy(alpha = 0.9f))
             }
         }
+        // Selecting: a picked thumbnail is dimmed and outlined with a filled check; the others show an empty circle.
+        if (selection != null) {
+            if (selection) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).border(3.dp, VlColors.Amber))
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).clip(CircleShape)
+                    .background(if (selection) VlColors.Amber else Color.Black.copy(alpha = 0.3f))
+                    .border(1.5.dp, Color.White, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selection) Icon(VlIcons.Check, null, tint = Color.Black, modifier = Modifier.size(16.dp))
+            }
+        }
     }
 }
+
+private fun Set<Long>.toggle(id: Long): Set<Long> = if (id in this) this - id else this + id
 
 /** Full-screen pager over [items]; actions along the bottom. */
 @Composable

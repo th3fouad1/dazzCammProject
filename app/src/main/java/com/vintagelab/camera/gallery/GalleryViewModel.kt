@@ -56,10 +56,11 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /** Removes [id] from the list and drops its negative (SPEC 6.9: deleted with its photo). */
-    fun onDeleted(item: GalleryItem) {
-        _state.update { s -> s.copy(items = s.items.filterNot { it.id == item.id }) }
-        if (!item.isVideo) viewModelScope.launch(Dispatchers.IO) { app.negatives.delete(item.id) }
+    /** Removes [items] from the list and drops their negatives (SPEC 6.9: deleted with the photo). */
+    fun onDeleted(items: List<GalleryItem>) {
+        val ids = items.mapTo(HashSet()) { it.id }
+        _state.update { s -> s.copy(items = s.items.filterNot { it.id in ids }) }
+        viewModelScope.launch(Dispatchers.IO) { items.filterNot { it.isVideo }.forEach { app.negatives.delete(it.id) } }
     }
 
     fun hasNegative(id: Long): Boolean = app.negatives.has(id)

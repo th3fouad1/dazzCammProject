@@ -171,6 +171,17 @@
     <string name="err_delete_failed">Couldn\'t delete the photo.</string>
     <string name="err_no_gallery_app">No app can show your photos.</string>
     <string name="msg_photo_deleted">Photo deleted</string>
+    <plurals name="msg_items_deleted">
+        <item quantity="one">%1$d item deleted</item>
+        <item quantity="other">%1$d items deleted</item>
+    </plurals>
+    <plurals name="gallery_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="gallery_select_all">Select all</string>
+    <string name="gallery_select_none">Deselect all</string>
+    <string name="cd_cancel_selection">Cancel selection</string>
     <string name="gallery_title">Gallery</string>
     <string name="gallery_empty_title">No photos or videos here yet</string>
     <string name="gallery_empty_body">Photos and videos you make in this app appear here. Media from before a reinstall stays in your Photos app.</string>

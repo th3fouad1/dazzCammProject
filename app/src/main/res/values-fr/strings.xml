@@ -164,6 +164,19 @@
     <string name="err_delete_failed">Impossible de supprimer la photo.</string>
     <string name="err_no_gallery_app">Aucune application ne peut afficher vos photos.</string>
     <string name="msg_photo_deleted">Photo supprimée</string>
+    <plurals name="msg_items_deleted">
+        <item quantity="one">%1$d élément supprimé</item>
+        <item quantity="many">%1$d éléments supprimés</item>
+        <item quantity="other">%1$d éléments supprimés</item>
+    </plurals>
+    <plurals name="gallery_selected">
+        <item quantity="one">%1$d sélectionné</item>
+        <item quantity="many">%1$d sélectionnés</item>
+        <item quantity="other">%1$d sélectionnés</item>
+    </plurals>
+    <string name="gallery_select_all">Tout sélectionner</string>
+    <string name="gallery_select_none">Tout désélectionner</string>
+    <string name="cd_cancel_selection">Annuler la sélection</string>
     <string name="gallery_title">Galerie</string>
     <string name="gallery_empty_title">Pas encore de photos ou vidéos ici</string>
     <string name="gallery_empty_body">Les photos et vidéos créées dans cette application apparaissent ici. Les médias d\'avant une réinstallation restent dans votre application Photos.</string>
